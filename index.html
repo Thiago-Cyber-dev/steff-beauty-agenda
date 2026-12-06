@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#d4467f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Steff Beauty Studio · Agenda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: cabecera + resumen arriba; calendario mensual a la izquierda y agenda del día a la derecha. */
+  --bg:#fff4f7; --surface:#ffffff; --ink:#1d1418; --muted:#7d6670; --line:#f3dce4;
+  --accent:#d4467f; --accent-ink:#ffffff; --soft:#fde4ec;
+  --ok:#1b7f5d; --ok-bg:#e1f4ec; --warn:#a8680d; --warn-bg:#fbefd5; --bad:#b0392f; --bad-bg:#fbe5e2; --done:#6f6178; --done-bg:#eee9f1;
+  --font-display:'Bricolage Grotesque','Trebuchet MS',system-ui,sans-serif;
+  --font-body:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --radius:14px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#141013; --surface:#1f171b; --ink:#fbeef3; --muted:#b9a0aa; --line:#3a2831;
+    --accent:#ff7fae; --accent-ink:#2b0a18; --soft:#321f28;
+    --ok:#52d6a4; --ok-bg:#16352b; --warn:#f0b95c; --warn-bg:#3a2d12; --bad:#ff8b80; --bad-bg:#3d1b19; --done:#b9a9c2; --done-bg:#2d2036;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141013; --surface:#1f171b; --ink:#fbeef3; --muted:#b9a0aa; --line:#3a2831;
+  --accent:#ff7fae; --accent-ink:#2b0a18; --soft:#321f28;
+  --ok:#52d6a4; --ok-bg:#16352b; --warn:#f0b95c; --warn-bg:#3a2d12; --bad:#ff8b80; --bad-bg:#3d1b19; --done:#b9a9c2; --done-bg:#2d2036;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.45;min-height:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.app{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
+header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:8px 0 20px}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.brand svg{width:46px;height:32px;flex:none}
+.brand h1{font-family:var(--font-display);font-weight:700;font-size:1.7rem;line-height:1;margin:0;letter-spacing:-.01em}
+.brand p{margin:4px 0 0;color:var(--muted);font-size:.9rem}
+.save-state{font-size:.82rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.save-state i{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+.save-state.local i{background:var(--warn)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 16px;font-weight:600;font-size:.92rem;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.small{padding:6px 12px;font-size:.84rem}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.danger.armed{background:var(--bad);color:var(--surface)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;min-width:0}
+.stat span{display:block;color:var(--muted);font-size:.82rem}
+.stat strong{display:block;font-family:var(--font-display);font-size:1.7rem;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat small{color:var(--muted);font-size:.8rem}
+.tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font-weight:600;color:var(--muted);margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.cal-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.cal-head h2{font-family:var(--font-display);font-size:1.35rem;margin:0 auto 0 0}
+.icon-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:1.2rem;line-height:1;display:grid;place-items:center}
+.icon-btn:hover{border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow{font-size:.78rem;color:var(--muted);text-align:center;padding:4px 0;font-weight:600}
+.day{aspect-ratio:1/1;min-height:52px;border:1px solid transparent;border-radius:12px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7px 2px 6px;font-variant-numeric:tabular-nums}
+.day:hover{border-color:var(--accent)}
+.day.out{opacity:.45}
+.day.today .n{background:var(--soft);color:var(--accent);border-radius:999px;padding:0 7px;font-weight:700}
+.day.sel{background:var(--accent);color:var(--accent-ink)}
+.day.sel.today .n{background:transparent;color:var(--accent-ink)}
+.dots{display:flex;gap:3px;height:8px;align-items:center}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.dot.confirmada{background:var(--ok)}.dot.realizada{background:var(--done)}
+.day.sel .dot{box-shadow:0 0 0 1.5px var(--accent-ink)}
+.dots em{font-style:normal;font-size:.68rem;font-weight:600}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:.8rem;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.day-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.day-head h2{font-family:var(--font-display);font-size:1.25rem;margin:0 auto 0 0}
+.list{display:flex;flex-direction:column;gap:10px}
+.cita{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;border:1px solid var(--line);border-left:5px solid var(--warn);border-radius:12px;padding:12px;background:var(--surface)}
+.cita.st-confirmada{border-left-color:var(--ok)}.cita.st-realizada{border-left-color:var(--done)}.cita.st-cancelada{border-left-color:var(--bad)}
+.cita.st-cancelada .c-name{text-decoration:line-through;color:var(--muted)}
+.c-time{font-variant-numeric:tabular-nums;line-height:1.25}
+.c-time strong{display:block;font-size:1rem}
+.c-time span{color:var(--muted);font-size:.8rem}
+.c-name{font-weight:600;font-size:1.02rem;margin:0}
+.c-meta{color:var(--muted);font-size:.88rem;margin:2px 0 0}
+.c-note{font-size:.86rem;margin:6px 0 0;padding:6px 10px;background:var(--soft);border-radius:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:.74rem;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--warn-bg);color:var(--warn)}
+.chip.confirmada{background:var(--ok-bg);color:var(--ok)}.chip.realizada{background:var(--done-bg);color:var(--done)}.chip.cancelada{background:var(--bad-bg);color:var(--bad)}.chip.info{background:var(--soft);color:var(--accent)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.acts select{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 10px;font-size:.84rem}
+.empty{text-align:center;color:var(--muted);padding:28px 12px}
+.empty p{margin:0 0 12px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.toolbar input[type=search]{flex:1 1 220px;min-width:0}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 13px;font-size:.86rem;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.group h3{font-family:var(--font-display);font-size:1rem;margin:0 0 8px;color:var(--muted)}
+.group:first-child h3{margin-top:0}
+.clients{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.client{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface);display:flex;flex-direction:column;gap:4px;min-width:0}
+.client h3{margin:0;font-size:1.05rem}
+.client p{margin:0;color:var(--muted);font-size:.88rem;overflow-wrap:anywhere}
+input[type=time],input[type=text],input[type=tel],input[type=date],input[type=number],input[type=search],select.fld,textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px;min-width:0}
+textarea{resize:vertical;min-height:70px}
+.overlay{position:fixed;inset:0;background:rgba(20,8,14,.6);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;z-index:20}
+.modal{background:var(--surface);border-radius:18px;width:100%;max-width:520px;padding:20px;border:1px solid var(--line)}
+.modal-head{display:flex;align-items:center;margin-bottom:14px}
+.modal-head h2{font-family:var(--font-display);margin:0 auto 0 0;font-size:1.35rem}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .full{grid-column:1/-1}
+.form label{display:block;font-size:.84rem;font-weight:600;margin-bottom:4px}
+.form .hint{font-size:.78rem;color:var(--muted);margin-top:3px}
+.warn-box{grid-column:1/-1;background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:.88rem;font-weight:500}
+.ok-box{grid-column:1/-1;background:var(--ok-bg);color:var(--ok);border-radius:10px;padding:8px 12px;font-size:.88rem;font-weight:500}
+.form-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
+.form-actions .spacer{margin-right:auto}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:.9rem;z-index:30;max-width:90vw}
+.toast[hidden]{display:none}
+.stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+.gc-status{font-size:.86rem;color:var(--muted);margin:10px 0 0}
+.gc-help{font-size:.88rem;color:var(--muted);margin:0 0 12px}
+.gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:40}
+.gate[hidden]{display:none}
+.gate .box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px;max-width:420px;width:100%;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+.gate h1{font-family:var(--font-display);margin:0;font-size:1.6rem}
+.gate p{margin:0;color:var(--muted)}
+.gate .err{color:var(--bad);font-weight:500}
+#banner:empty{display:none}
+.banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--warn-bg);color:var(--ink);border:1px solid var(--warn);border-radius:var(--radius);padding:12px 16px;margin-bottom:16px}
+.banner strong{margin-right:auto}
+.sumbox{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:.92rem;margin:0 0 12px}
+.rem-row{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.rem-row:first-child{border-top:0}
+.rem-row p{margin:0}
+.row-inline{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.row-inline > div{flex:1 1 200px}
+.row-inline label{display:block;font-size:.84rem;font-weight:600;margin-bottom:4px}
+.names{display:none;flex-direction:column;gap:1px;width:100%;padding:0 4px;font-size:.68rem;line-height:1.15;text-align:center;font-weight:500}
+.names span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (min-width:700px){.names{display:flex}.day{aspect-ratio:auto;min-height:92px;justify-content:flex-start;gap:3px}.dots{margin-top:auto}}
+@media (max-width:900px){
+  .split{grid-template-columns:minmax(0,1fr)}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:480px){
+  .form{grid-template-columns:1fr}
+  .cita{grid-template-columns:minmax(0,1fr)}
+  .c-time{display:flex;gap:8px;align-items:baseline}
+  .rem-row{grid-template-columns:minmax(0,1fr)}
+  .day{min-height:44px;padding:5px 1px 4px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 46 32" aria-hidden="true"><path d="M23 16C17 3 3 1 3 10c0 10 14 11 20 6z" fill="var(--accent)"/><path d="M23 16C29 3 43 1 43 10c0 10-14 11-20 6z" fill="var(--accent)"/><path d="M23 16C18 22 12 30 9 30c6-3 11-8 14-14zM23 16c5 6 11 14 14 14-6-3-11-8-14-14z" fill="var(--accent)" opacity=".8"/><rect x="19" y="11" width="8" height="10" rx="3" fill="var(--ink)" opacity=".85"/></svg>
+      <div><h1>Steff Beauty Studio</h1><p>Uñas, cejas y pestañas · Studio privado, Vista Hermosa, Bogotá</p></div>
+    </div>
+    <div class="save-state" id="saveState" role="status"><i></i><span>Cargando…</span></div>
+    <button class="btn small" id="btnOut" type="button" hidden>Salir</button>
+    <button class="btn primary" id="btnNew" type="button">+ Nueva cita</button>
+  </header>
+  <div id="banner"></div>
+  <section class="stats" id="stats" aria-label="Resumen"></section>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <main id="view"></main>
+</div>
+<div class="gate" id="gate" hidden>
+  <div class="box">
+    <svg viewBox="0 0 46 32" width="64" height="44" aria-hidden="true"><path d="M23 16C17 3 3 1 3 10c0 10 14 11 20 6z" fill="var(--accent)"/><path d="M23 16C29 3 43 1 43 10c0 10-14 11-20 6z" fill="var(--accent)"/><path d="M23 16C18 22 12 30 9 30c6-3 11-8 14-14zM23 16c5 6 11 14 14 14-6-3-11-8-14-14z" fill="var(--accent)" opacity=".8"/><rect x="19" y="11" width="8" height="10" rx="3" fill="var(--ink)" opacity=".85"/></svg>
+    <h1>Steff Beauty Studio</h1>
+    <p id="gateMsg">Entra con tu cuenta de Google para ver la agenda.</p>
+    <button class="btn primary" id="btnIn" type="button">Entrar con Google</button>
+    <button class="btn small" id="btnGateOut" type="button" hidden>Usar otra cuenta</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="config.js"></script>
+<script>
+(function(){
+'use strict';
+var SERVICES=[
+  {n:'Uñas acrílicas',d:150,u:1},{n:'Relleno acrílico',d:105,u:1},{n:'Semipermanente',d:60,u:1},
+  {n:'Manicure tradicional',d:45,u:1},{n:'Pedicure',d:75,u:1},{n:'Diseño / nail art',d:30,u:1},
+  {n:'Retiro de uñas',d:30,u:1},{n:'Cejas',d:45},{n:'Pestañas',d:90},{n:'Otro servicio',d:60}
+];
+var FORMAS=['Stiletto','Coffin','Square','Almond'];
+var ESTADOS=[['pendiente','Pendiente'],['confirmada','Confirmada'],['realizada','Realizada'],['cancelada','Cancelada']];
+var SLOT_START=8*60, SLOT_END=20*60;
+
+/* ---------- utilidades ---------- */
+function pad(n){return String(n).padStart(2,'0')}
+function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parseYmd(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
+function todayStr(){return ymd(new Date())}
+function addDays(s,n){var d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)}
+function toMin(t){var p=t.split(':');return +p[0]*60+ +p[1]}
+function hhmm(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
+function fmt12(m){var h=Math.floor(m/60),mm=m%60;return (h%12||12)+':'+pad(mm)+(h>=12?'\u00a0p.\u00a0m.':'\u00a0a.\u00a0m.')}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+function fmtLong(s){return cap(parseYmd(s).toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'}))}
+function fmtShort(s){return parseYmd(s).toLocaleDateString('es',{weekday:'short',day:'numeric',month:'short'})}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function money(n){return '$'+Math.round(n).toLocaleString('es-CO')}
+function firstOfMonth(d){return new Date(d.getFullYear(),d.getMonth(),1)}
+function digitsOf(t){var d=String(t||'').replace(/\D/g,'');if(d.length===10&&d.charAt(0)==='3')d='57'+d;return d}
+function norm(s){return String(s||'').trim().toLowerCase()}
+
+function h(tag,props){
+  var e=document.createElement(tag),val;
+  props=props||{};
+  Object.keys(props).forEach(function(k){
+    var v=props[k]; if(v==null||v===false)return;
+    if(k==='class')e.className=v;
+    else if(k==='text')e.textContent=v;
+    else if(k==='value')val=v;
+    else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);
+    else e.setAttribute(k,v===true?'':v);
+  });
+  for(var i=2;i<arguments.length;i++){
+    var kids=[].concat(arguments[i]);
+    kids.forEach(function(c){ if(c==null||c===false)return; e.append(c.nodeType?c:document.createTextNode(c)); });
+  }
+  if(val!==undefined)e.value=val;
+  return e;
+}
+
+/* ---------- estado y almacenamiento ---------- */
+var state={citas:[],clientes:[],config:cfg({})};
+var ui={rdate:addDays(todayStr(),1),tab:'calendario',month:firstOfMonth(new Date()),sel:todayStr(),filter:'proximas',q:'',cq:''};
+var store={mode:'cargando',doc:null,writing:false,dirty:false,loaded:false};
+var LS_KEY='steff-beauty-agenda-v1';
+
+function cfg(c){
+  c=(c&&typeof c==='object')?c:{};
+  if(c.miTelefono===undefined)c.miTelefono='';
+  if(c.gcalEmail===undefined)c.gcalEmail='';
+  if(!c.gcalHora)c.gcalHora='17:00';
+  if(!c.digests||typeof c.digests!=='object')c.digests={};
+  if(!Array.isArray(c.gcalTrash))c.gcalTrash=[];
+  return c;
+}
+function clean(d){
+  d=d||{};
+  return {citas:Array.isArray(d.citas)?d.citas:[],clientes:Array.isArray(d.clientes)?d.clientes:[],config:cfg(d.config)};
+}
+function setStatus(){
+  var el=document.getElementById('saveState');
+  el.className='save-state'+(store.mode==='nube'?'':' local');
+  var txt={nube:'Guardado en la nube',local:'Solo en este navegador',cargando:'Cargando…'}[store.mode];
+  el.lastChild.textContent=txt;
+}
+function localLoad(){
+  try{var raw=localStorage.getItem(LS_KEY);if(raw)return clean(JSON.parse(raw));}catch(e){}
+  return clean();
+}
+function localSave(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){}}
+function save(){
+  if(store.mode==='nube'&&store.doc){
+    if(store.writing){store.dirty=true;return}
+    store.writing=true;
+    var payload=JSON.parse(JSON.stringify(state));
+    Promise.resolve(store.doc.set(payload)).then(function(){
+      store.writing=false;
+      if(store.dirty){store.dirty=false;save();}
+    }).catch(function(){
+      store.writing=false;store.mode='local';localSave();setStatus();
+      toast('No se pudo guardar en la nube. Quedó en este navegador.');
+    });
+  }else localSave();
+}
+function applyRemote(snap){
+  var d=snap;
+  if(snap&&typeof snap.data==='function')d=snap.data();
+  state=clean(d);
+  store.loaded=true;store.mode='nube';
+  setStatus();render();
+  if(state.config.gcalOn&&!gc.timer&&getToken())scheduleSync();
+}
+function goLocal(){
+  state=localLoad();store.mode='local';store.loaded=true;setStatus();render();
+}
+
+/* ---------- Firebase (inicio de sesión y base de datos) ---------- */
+var APP=window.STEFF_CONFIG||{};
+var fb={auth:null,unsub:null};
+var FB_VER='10.12.2';
+function loadScript(src){
+  return new Promise(function(ok,fail){var e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=function(){fail(new Error('No cargó '+src))};document.head.append(e)});
+}
+function showGate(msg,withOut){
+  document.getElementById('gate').hidden=false;
+  var m=document.getElementById('gateMsg');m.textContent=msg;m.className=withOut?'err':'';
+  document.getElementById('btnIn').hidden=!!withOut;
+  document.getElementById('btnGateOut').hidden=!withOut;
+}
+function hideGate(){document.getElementById('gate').hidden=true}
+function getToken(){
+  try{var t=JSON.parse(sessionStorage.getItem('gcTok')||'null');if(t&&t.exp>Date.now())return t.v}catch(e){}
+  return null;
+}
+function setToken(v){try{sessionStorage.setItem('gcTok',JSON.stringify({v:v,exp:Date.now()+55*60*1000}))}catch(e){}}
+function clearToken(){try{sessionStorage.removeItem('gcTok')}catch(e){}}
+function googleSignIn(){
+  var pr=new firebase.auth.GoogleAuthProvider();
+  pr.addScope('https://www.googleapis.com/auth/calendar.events');
+  return fb.auth.signInWithPopup(pr).then(function(res){
+    var tok=res&&res.credential&&res.credential.accessToken;
+    if(tok)setToken(tok);
+    return tok;
+  });
+}
+function signOut(){
+  if(fb.unsub){fb.unsub();fb.unsub=null}
+  clearToken();store.doc=null;store.loaded=false;
+  if(fb.auth)fb.auth.signOut();
+}
+function initStore(){
+  var c=APP.firebase;
+  document.getElementById('btnIn').addEventListener('click',function(){
+    googleSignIn().then(function(){scheduleSync(true)}).catch(function(e){
+      var code=e&&e.code||'';
+      if(code!=='auth/popup-closed-by-user'&&code!=='auth/cancelled-popup-request')showGate('No se pudo iniciar sesión ('+(code||'error')+'). Intenta de nuevo.');
+    });
+  });
+  document.getElementById('btnOut').addEventListener('click',signOut);
+  document.getElementById('btnGateOut').addEventListener('click',signOut);
+  if(!c||!c.apiKey){goLocal();return}
+  document.getElementById('btnOut').hidden=false;
+  showGate('Cargando…');document.getElementById('btnIn').hidden=true;
+  var base='https://www.gstatic.com/firebasejs/'+FB_VER+'/';
+  loadScript(base+'firebase-app-compat.js').then(function(){return loadScript(base+'firebase-auth-compat.js')})
+    .then(function(){return loadScript(base+'firebase-firestore-compat.js')})
+    .then(function(){
+      firebase.initializeApp(c);
+      fb.auth=firebase.auth();
+      var db=firebase.firestore();
+      fb.auth.onAuthStateChanged(function(user){
+        if(fb.unsub){fb.unsub();fb.unsub=null}
+        if(!user){store.mode='cargando';store.loaded=false;state=clean();setStatus();showGate('Entra con tu cuenta de Google para ver la agenda.');return}
+        hideGate();
+        store.doc=db.collection('agenda').doc('main');
+        store.timer=setTimeout(function(){if(!store.loaded)showGate('Tarda mucho en cargar. Revisa tu conexión y recarga la página.',true)},15000);
+        fb.unsub=store.doc.onSnapshot(function(snap){clearTimeout(store.timer);hideGate();applyRemote(snap.exists?snap.data():null)},function(err){
+          clearTimeout(store.timer);
+          showGate(err&&err.code==='permission-denied'?'Esta cuenta ('+(user.email||'')+') no tiene acceso a la agenda. Entra con la cuenta autorizada.':'No se pudo abrir la agenda ('+(err&&err.code||'error')+').',true);
+        });
+      });
+    }).catch(function(){showGate('No se pudo cargar el inicio de sesión. Revisa tu conexión y recarga.',true)});
+}
+function commit(msg){
+  render();save();scheduleSync();
+  if(msg)toast(msg);
+}
+var toastTimer;
+function toast(t){
+  var el=document.getElementById('toast');
+  el.textContent=t;el.hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.hidden=true},3200);
+}
+
+/* ---------- consultas ---------- */
+function clientOf(c){
+  for(var i=0;i<state.clientes.length;i++)if(state.clientes[i].id===c.clienteId)return state.clientes[i];
+  return {id:'',nombre:'(sin nombre)',telefono:'',notas:''};
+}
+function citasOf(day){
+  return state.citas.filter(function(c){return c.fecha===day}).sort(function(a,b){return toMin(a.hora)-toMin(b.hora)});
+}
+function byDateTime(a,b){return (a.fecha+a.hora)<(b.fecha+b.hora)?-1:1}
+function conflicts(fecha,hora,dur,excludeId){
+  var s=toMin(hora),e=s+dur;
+  return citasOf(fecha).filter(function(c){
+    if(c.id===excludeId||c.estado==='cancelada')return false;
+    var cs=toMin(c.hora),ce=cs+c.duracion;
+    return s<ce&&cs<e;
+  });
+}
+function waLink(c){
+  var cl=clientOf(c),digits=digitsOf(cl.telefono);
+  if(digits.length<8)return null;
+  var msg='Hola '+cl.nombre.split(' ')[0]+', te escribimos de Steff Beauty Studio 🎀. Tu cita es el '+fmtLong(c.fecha).toLowerCase()+' a las '+fmt12(toMin(c.hora))+' en Vista Hermosa (studio privado). ¿Nos confirmas, por favor?';
+  return 'https://wa.me/'+digits+'?text='+encodeURIComponent(msg);
+}
+
+/* ---------- vistas ---------- */
+function render(){renderBanner();renderStats();renderTabs();renderView();}
+
+function renderStats(){
+  var t=todayStr(),act=state.citas.filter(function(c){return c.estado!=='cancelada'});
+  var hoy=act.filter(function(c){return c.fecha===t});
+  var sig=hoy.filter(function(c){return c.estado!=='realizada'}).sort(byDateTime)[0];
+  var sem=act.filter(function(c){return c.fecha>=t&&c.fecha<=addDays(t,6)}).length;
+  var porConf=state.citas.filter(function(c){return c.estado==='pendiente'&&c.fecha>=t}).length;
+  var mes=t.slice(0,7);
+  var ing=state.citas.filter(function(c){return c.estado==='realizada'&&c.fecha.slice(0,7)===mes}).reduce(function(a,c){return a+(+c.precio||0)},0);
+  var box=document.getElementById('stats');box.replaceChildren(
+    stat('Citas hoy',hoy.length,sig?'Próxima: '+fmt12(toMin(sig.hora)):'Sin citas pendientes hoy'),
+    stat('Próximos 7 días',sem,'citas agendadas'),
+    stat('Por confirmar',porConf,'pendientes desde hoy'),
+    stat('Ingresos del mes',money(ing),'citas realizadas')
+  );
+}
+function stat(l,v,s){return h('div',{class:'stat'},h('span',{text:l}),h('strong',{text:String(v)}),h('small',{text:s}))}
+
+function renderTabs(){
+  var tabs=[['calendario','Calendario'],['recordatorios','Recordatorios'],['citas','Todas las citas'],['clientes','Clientes ('+state.clientes.length+')']];
+  document.getElementById('tabs').replaceChildren.apply(document.getElementById('tabs'),tabs.map(function(t){
+    return h('button',{class:'tab',role:'tab',type:'button','aria-selected':String(ui.tab===t[0]),onclick:function(){ui.tab=t[0];render()},text:t[1]});
+  }));
+}
+function renderView(){
+  var v=document.getElementById('view');
+  if(!store.loaded){v.replaceChildren(h('div',{class:'empty',text:'Cargando la agenda…'}));return}
+  if(ui.tab==='calendario')v.replaceChildren(viewCalendar());
+  else if(ui.tab==='recordatorios')v.replaceChildren(viewRecordatorios());
+  else if(ui.tab==='citas')v.replaceChildren(viewCitas());
+  else v.replaceChildren(viewClientes());
+}
+
+/* Calendario */
+function viewCalendar(){
+  return h('div',{class:'split'},calendarPanel(),dayPanel());
+}
+function calendarPanel(){
+  var y=ui.month.getFullYear(),m=ui.month.getMonth();
+  var offset=(new Date(y,m,1).getDay()+6)%7;
+  var weeks=Math.ceil((offset+new Date(y,m+1,0).getDate())/7);
+  var counts={},t=todayStr();
+  state.citas.forEach(function(c){ if(c.estado!=='cancelada'){(counts[c.fecha]=counts[c.fecha]||[]).push(c)} });
+  var cells=['L','M','M','J','V','S','D'].map(function(d,i){return h('div',{class:'dow','aria-hidden':'true',text:d})});
+  for(var i=0;i<weeks*7;i++){
+    (function(d){
+      var s=ymd(d),list=(counts[s]||[]).slice().sort(function(a,b){return toMin(a.hora)-toMin(b.hora)});
+      var nm=list.filter(function(c,i,a){return a.findIndex(function(o){return o.clienteId===c.clienteId})===i}).map(function(c){return clientOf(c).nombre.split(' ')[0]});
+      var names=nm.slice(0,2).map(function(n){return h('span',{text:n})});
+      if(nm.length>2)names.push(h('span',{text:'+'+(nm.length-2)+' más'}));
+      var dots=list.slice(0,3).map(function(c){return h('span',{class:'dot '+c.estado})});
+      if(list.length>3)dots.push(h('em',{text:'+'+(list.length-3)}));
+      var cls='day'+(d.getMonth()!==m?' out':'')+(s===t?' today':'')+(s===ui.sel?' sel':'');
+      cells.push(h('button',{class:cls,type:'button','aria-pressed':String(s===ui.sel),
+        'aria-label':fmtLong(s)+', '+(list.length?list.length+(list.length===1?' cita':' citas'):'sin citas'),
+        onclick:function(){ui.sel=s;if(d.getMonth()!==m)ui.month=firstOfMonth(d);render();openDayModal(s)}},
+        h('span',{class:'n',text:String(d.getDate())}),h('span',{class:'names','aria-hidden':'true'},names),h('span',{class:'dots'},dots)));
+    })(new Date(y,m,1-offset+i));
+  }
+  var title=cap(ui.month.toLocaleDateString('es',{month:'long',year:'numeric'}));
+  return h('section',{class:'panel','aria-label':'Calendario'},
+    h('div',{class:'cal-head'},
+      h('h2',{text:title}),
+      h('button',{class:'btn small',type:'button',onclick:function(){ui.month=firstOfMonth(new Date());ui.sel=todayStr();render()},text:'Hoy'}),
+      h('button',{class:'icon-btn',type:'button','aria-label':'Mes anterior',onclick:function(){ui.month=new Date(y,m-1,1);render()},text:'‹'}),
+      h('button',{class:'icon-btn',type:'button','aria-label':'Mes siguiente',onclick:function(){ui.month=new Date(y,m+1,1);render()},text:'›'})
+    ),
+    h('div',{class:'grid'},cells),
+    h('div',{class:'legend'},
+      h('span',{},h('i',{class:'dot'}),'Pendiente'),
+      h('span',{},h('i',{class:'dot confirmada'}),'Confirmada'),
+      h('span',{},h('i',{class:'dot realizada'}),'Realizada'))
+  );
+}
+function dayPanel(){
+  var list=citasOf(ui.sel);
+  var body=list.length?h('div',{class:'list'},list.map(function(c){return card(c,false)})):
+    h('div',{class:'empty'},h('p',{text:'No hay citas este día.'}),
+      h('button',{class:'btn primary',type:'button',onclick:function(){openCitaForm(null,{fecha:ui.sel})},text:'Agendar una cita'}));
+  var extra=null;
+  if(!state.citas.length&&!state.clientes.length){
+    extra=h('div',{class:'empty'},h('p',{text:'La agenda está vacía. Puedes cargar datos de ejemplo para probarla.'}),
+      h('button',{class:'btn',type:'button',onclick:loadExamples,text:'Cargar ejemplos'}));
+  }else if(state.citas.some(function(c){return c.ejemplo})){
+    extra=h('div',{class:'acts'},h('button',{class:'btn small',type:'button',onclick:clearExamples,text:'Borrar datos de ejemplo'}));
+  }
+  return h('section',{class:'panel','aria-label':'Citas del día'},
+    h('div',{class:'day-head'},
+      h('h2',{text:fmtLong(ui.sel)}),
+      h('button',{class:'btn primary small',type:'button',onclick:function(){openCitaForm(null,{fecha:ui.sel})},text:'+ Agendar'})),
+    body,extra);
+}
+
+function openDayModal(day){
+  var list=citasOf(day);
+  var body=list.length?h('div',{class:'list'},list.map(function(c){
+    var cl=clientOf(c);
+    return h('article',{class:'cita st-'+c.estado},
+      h('div',{class:'c-time'},h('strong',{text:fmt12(toMin(c.hora))}),h('span',{text:c.duracion+' min'})),
+      h('div',{},
+        h('p',{class:'c-name',text:cl.nombre}),
+        h('p',{class:'c-meta',text:c.servicio+(c.forma?' · '+c.forma:'')+(cl.telefono?' · '+cl.telefono:'')}),
+        c.notas?h('p',{class:'c-note',text:c.notas}):null,
+        h('div',{class:'chips'},h('span',{class:'chip '+c.estado,text:cap(c.estado)}),
+          c.historial&&c.historial.length?h('span',{class:'chip info',text:'Reagendada'}):null),
+        h('div',{class:'acts'},
+          h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
+          h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}))));
+  })):h('div',{class:'empty'},h('p',{text:'Nadie ha agendado este día.'}));
+  var names=list.filter(function(c){return c.estado!=='cancelada'}).length;
+  modal(fmtLong(day),h('div',{},
+    h('p',{class:'c-meta',style:'margin:0 0 12px',text:names?names+(names===1?' cita activa':' citas activas'):'Sin citas activas'}),
+    body,
+    h('div',{class:'form-actions',style:'margin-top:14px'},
+      h('button',{class:'btn',type:'button',onclick:closeModal,text:'Cerrar'}),
+      h('button',{class:'btn primary',type:'button',onclick:function(){openCitaForm(null,{fecha:day})},text:'+ Agendar este día'}))));
+}
+
+function card(c,showDate){
+  var cl=clientOf(c),wa=waLink(c);
+  var chips=[h('span',{class:'chip '+c.estado,text:cap(c.estado)})];
+  if(c.historial&&c.historial.length)chips.push(h('span',{class:'chip info',text:'Reagendada '+c.historial.length+(c.historial.length===1?' vez':' veces')}));
+  if(+c.precio)chips.push(h('span',{class:'chip info',text:money(c.precio)}));
+  var sel=h('select',{'aria-label':'Estado de la cita de '+cl.nombre,onchange:function(e){setEstado(c.id,e.target.value)},value:c.estado},
+    ESTADOS.map(function(e){return h('option',{value:e[0],text:e[1]})}));
+  var last=c.historial&&c.historial.length?c.historial[c.historial.length-1]:null;
+  return h('article',{class:'cita st-'+c.estado},
+    h('div',{class:'c-time'},h('strong',{text:fmt12(toMin(c.hora))}),h('span',{text:c.duracion+' min'})),
+    h('div',{},
+      h('p',{class:'c-name',text:cl.nombre}),
+      h('p',{class:'c-meta',text:(showDate?fmtShort(c.fecha)+' · ':'')+c.servicio+(c.forma?' · '+c.forma:'')+(cl.telefono?' · '+cl.telefono:'')}),
+      last?h('p',{class:'c-meta',text:'Antes: '+fmtShort(last.fecha)+', '+fmt12(toMin(last.hora))}):null,
+      c.notas?h('p',{class:'c-note',text:c.notas}):null,
+      h('div',{class:'chips'},chips),
+      h('div',{class:'acts'},sel,
+        h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
+        h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}),
+        wa?h('a',{class:'btn small',href:wa,target:'_blank',rel:'noopener',text:'WhatsApp'}):null)
+    )
+  );
+}
+function setEstado(id,est){
+  var c=state.citas.filter(function(x){return x.id===id})[0];if(!c)return;
+  c.estado=est;commit('Estado: '+est);
+}
+
+
+/* Recordatorios */
+function activeOn(day){return citasOf(day).filter(function(c){return c.estado==='pendiente'||c.estado==='confirmada'})}
+function renderBanner(){
+  var b=document.getElementById('banner');
+  if(!store.loaded){b.replaceChildren();return}
+  var tm=addDays(todayStr(),1),list=activeOn(tm),falta=list.filter(function(c){return !c.recordado});
+  if(!falta.length||ui.tab==='recordatorios'){b.replaceChildren();return}
+  b.replaceChildren(h('div',{class:'banner',role:'status'},
+    h('strong',{text:'Mañana tienes '+list.length+(list.length===1?' cita':' citas')+'. Faltan '+falta.length+' por recordar.'}),
+    h('button',{class:'btn small primary',type:'button',onclick:function(){ui.rdate=tm;ui.tab='recordatorios';render()},text:'Enviar recordatorios'})));
+}
+function summaryText(day){
+  var list=activeOn(day);
+  if(!list.length)return 'No hay citas para el '+fmtLong(day).toLowerCase()+' en Steff Beauty Studio.';
+  return 'Citas del '+fmtLong(day).toLowerCase()+' en Steff Beauty Studio ('+list.length+'):\n'+list.map(function(c,i){
+    var cl=clientOf(c);
+    return (i+1)+'. '+fmt12(toMin(c.hora))+' · '+cl.nombre+' · '+c.servicio+(cl.telefono?' · '+cl.telefono:'');
+  }).join('\n');
+}
+function viewRecordatorios(){
+  var day=ui.rdate,list=activeOn(day),text=summaryText(day);
+  var dIn=h('input',{type:'date',id:'rdDate',value:day,onchange:function(e){if(e.target.value){ui.rdate=e.target.value;render()}}});
+  var pIn=h('input',{type:'tel',id:'rdPhone',placeholder:'Ej. 300 123 4567',value:state.config.miTelefono||'',
+    onchange:function(e){state.config.miTelefono=e.target.value.trim();save();render()}});
+  var my=digitsOf(state.config.miTelefono);
+  var self=my.length>=8?h('a',{class:'btn primary',href:'https://wa.me/'+my+'?text='+encodeURIComponent(text),target:'_blank',rel:'noopener',text:'Enviarme el resumen por WhatsApp'}):
+    h('span',{class:'c-meta',text:'Guarda tu número para enviarte el resumen por WhatsApp.'});
+  var copy=h('button',{class:'btn',type:'button',onclick:function(){
+    try{navigator.clipboard.writeText(text).then(function(){toast('Resumen copiado')},function(){toast('No se pudo copiar')})}catch(e){toast('No se pudo copiar')}
+  },text:'Copiar resumen'});
+  var rows=list.length?list.map(function(c){
+    var cl=clientOf(c),wa=waLink(c);
+    var act=wa?h('a',{class:'btn small'+(c.recordado?'':' primary'),href:wa,target:'_blank',rel:'noopener',
+      onclick:function(){setTimeout(function(){c.recordado=true;commit()},400)},text:c.recordado?'Enviar de nuevo':'Enviar recordatorio'}):
+      h('span',{class:'c-meta',text:'Falta el teléfono'});
+    return h('div',{class:'rem-row'},
+      h('div',{class:'c-time'},h('strong',{text:fmt12(toMin(c.hora))}),h('span',{text:c.duracion+' min'})),
+      h('div',{},h('p',{class:'c-name',text:cl.nombre}),h('p',{class:'c-meta',text:c.servicio}),
+        h('div',{class:'chips'},h('span',{class:'chip '+c.estado,text:cap(c.estado)}),
+          c.recordado?h('span',{class:'chip confirmada',text:'Recordatorio enviado'}):h('span',{class:'chip',text:'Sin recordar'}))),
+      act);
+  }):[h('div',{class:'empty'},h('p',{text:'No hay citas activas para este día.'}))];
+  return h('div',{class:'split'},
+    h('div',{class:'stack'},
+    h('section',{class:'panel','aria-label':'Resumen del día'},
+      h('div',{class:'day-head'},h('h2',{text:'Resumen para ti'})),
+      h('div',{class:'row-inline'},
+        h('div',{},h('label',{for:'rdDate',text:'Día a recordar'}),dIn),
+        h('div',{},h('label',{for:'rdPhone',text:'Tu WhatsApp'}),pIn)),
+      h('div',{class:'sumbox',text:text}),
+      h('div',{class:'acts'},self,copy)),
+    gcalPanel()),
+    h('section',{class:'panel','aria-label':'Recordatorios a clientes'},
+      h('div',{class:'day-head'},h('h2',{text:fmtLong(day)})),
+      h('div',{},rows)));
+}
+
+
+/* ---------- Google Calendar ---------- */
+var GC='Google Calendar',TZ='America/Bogota';
+var gc={running:false,again:false,timer:null};
+function setGc(t){ui.gcs=t;var el=document.getElementById('gcStatus');if(el)el.textContent=t}
+function errText(e){
+  var m=(e&&(e.message||e.code))||'error desconocido';
+  if(/not_granted|denied|consent/i.test(m))m='permiso no concedido';
+  
+  return m;
+}
+async function gcall(tool,input){
+  var tok=getToken();
+  if(!tok){var e0=new Error('Falta reconectar Google Calendar (pulsa «Reconectar»)');e0.code='no_token';throw e0}
+  var url='https://www.googleapis.com/calendar/v3/calendars/primary/events',method='POST',body;
+  if(tool==='delete_event'){method='DELETE';url+='/'+encodeURIComponent(input.eventId)}
+  else{
+    body={summary:input.summary,location:input.location,description:input.description,
+      start:{dateTime:input.startTime,timeZone:input.timeZone},end:{dateTime:input.endTime,timeZone:input.timeZone},
+      reminders:{useDefault:false,overrides:input.overrideReminders||[]}};
+    if(input.attendees)body.attendees=input.attendees;
+    if(tool==='update_event'){method='PATCH';url+='/'+encodeURIComponent(input.eventId)}
+  }
+  url+='?sendUpdates='+(input.notificationLevel==='ALL'?'all':'none');
+  var r=await fetch(url,{method:method,headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(r.status===401){clearToken();var e1=new Error('La conexión con Google Calendar venció (pulsa «Reconectar»)');e1.code='no_token';throw e1}
+  if(method==='DELETE'&&(r.status===404||r.status===410||r.status===204||r.ok))return {};
+  if(!r.ok)throw new Error('Google Calendar respondió '+r.status);
+  return await r.json();
+}
+function evId(p){return p&&(p.id||p.eventId||(p.event&&p.event.id))||null}
+function iso(fecha,min){return fecha+'T'+hhmm(min)+':00'}
+function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function citaById(id){return state.citas.filter(function(x){return x.id===id})[0]}
+function citaSig(c){var cl=clientOf(c);return [c.fecha,c.hora,c.duracion,c.servicio,c.forma,c.estado,c.notas,cl.nombre,cl.telefono].join('|')}
+function citaEvent(c){
+  var cl=clientOf(c),st=toMin(c.hora);
+  var desc=['Servicio: '+c.servicio+(c.forma?' ('+c.forma+')':''),cl.telefono?'Teléfono: '+cl.telefono:'',c.notas?'Notas: '+c.notas:'','Estado: '+cap(c.estado)].filter(Boolean).map(esc).join('<br>');
+  return {summary:'Cita: '+cl.nombre+' · '+c.servicio,startTime:iso(c.fecha,st),endTime:iso(c.fecha,Math.min(st+c.duracion,1439)),timeZone:TZ,
+    location:'Steff Beauty Studio, Vista Hermosa, Bogotá',description:desc,
+    overrideReminders:[{method:'popup',minutes:1440},{method:'popup',minutes:60}],notificationLevel:'NONE'};
+}
+function activeNoEx(day){return activeOn(day).filter(function(c){return !c.ejemplo})}
+function digestText(day){
+  return activeNoEx(day).map(function(c,i){
+    var cl=clientOf(c);
+    return (i+1)+'. '+fmt12(toMin(c.hora))+' · '+cl.nombre+' · '+c.servicio+(c.forma?' ('+c.forma+')':'')+(cl.telefono?' · '+cl.telefono:'');
+  });
+}
+function digestEvent(day){
+  var hora=state.config.gcalHora||'17:00',st=toMin(hora),lines=digestText(day),n=lines.length,prev=addDays(day,-1);
+  var ev={summary:'Mañana: '+n+(n===1?' cita':' citas')+' · Steff Beauty Studio',startTime:iso(prev,st),endTime:iso(prev,Math.min(st+15,1439)),timeZone:TZ,
+    description:[esc(fmtLong(day))].concat(lines.map(esc)).join('<br>'),
+    overrideReminders:[{method:'popup',minutes:0}],notificationLevel:'ALL'};
+  return ev;
+}
+function scheduleSync(now){
+  if(!state.config.gcalOn)return;
+  clearTimeout(gc.timer);gc.timer=setTimeout(runSync,now?200:1500);
+}
+async function runSync(){
+  if(gc.running){gc.again=true;return}
+  gc.running=true;setGc('Sincronizando…');
+  try{await reconcile();setGc('Sincronizado con Google Calendar')}
+  catch(e){setGc('No se pudo sincronizar: '+errText(e));toast('Google Calendar: '+errText(e))}
+  gc.running=false;
+  if(gc.again){gc.again=false;scheduleSync()}
+}
+async function reconcile(){
+  var t=todayStr(),changed=false;function CF(){return state.config}
+  // 1. eventos de citas eliminadas
+  var trash=(CF().gcalTrash||[]).slice();
+  for(var i=0;i<trash.length;i++){
+    try{await gcall('delete_event',{eventId:trash[i],notificationLevel:'NONE'})}catch(e){}
+    CF().gcalTrash=CF().gcalTrash.filter(function(x){return x!==trash[i]});changed=true;
+  }
+  // 2. un evento por cita
+  var ids=state.citas.filter(function(c){return !c.ejemplo}).map(function(c){return c.id});
+  for(var k=0;k<ids.length;k++){
+    var c=citaById(ids[k]);if(!c)continue;
+    if(c.estado==='cancelada'){
+      if(c.gcalId){try{await gcall('delete_event',{eventId:c.gcalId,notificationLevel:'NONE'})}catch(e){}
+        c=citaById(ids[k]);if(c){c.gcalId='';c.gcalSig=''}changed=true}
+      continue;
+    }
+    if(c.fecha<t)continue;
+    var sig=citaSig(c);
+    if(!c.gcalId){
+      var p=await gcall('create_event',citaEvent(c)),id=evId(p);
+      if(!id)throw new Error('Google Calendar no devolvió el id del evento');
+      c=citaById(ids[k]);if(c){c.gcalId=id;c.gcalSig=sig}changed=true;
+    }else if(c.gcalSig!==sig){
+      var ev=citaEvent(c);ev.eventId=c.gcalId;
+      await gcall('update_event',ev);
+      c=citaById(ids[k]);if(c)c.gcalSig=sig;changed=true;
+    }
+  }
+  // 3. un evento por día con todas las citas del día siguiente
+  var days={};
+  state.citas.forEach(function(c){if(!c.ejemplo&&(c.estado==='pendiente'||c.estado==='confirmada'))days[c.fecha]=1});
+  Object.keys(CF().digests).forEach(function(d){days[d]=1});
+  var list=Object.keys(days).sort();
+  for(var j=0;j<list.length;j++){
+    var d=list[j],cur=CF().digests[d],lines=digestText(d);
+    if(addDays(d,-1)<t&&!(cur&&!lines.length)){continue}
+    if(!lines.length){
+      if(cur){try{await gcall('delete_event',{eventId:cur.id,notificationLevel:'ALL'})}catch(e){}delete CF().digests[d];changed=true}
+      continue;
+    }
+    var dsig=(CF().gcalHora||'')+'|'+lines.join('\n'),de=digestEvent(d);
+    if(!cur){
+      var em=CF().gcalEmail;if(em&&em.indexOf('@')>0)de.attendees=[{email:em.trim()}];
+      var q=await gcall('create_event',de),qid=evId(q);
+      if(!qid)throw new Error('Google Calendar no devolvió el id del evento');
+      CF().digests[d]={id:qid,sig:dsig};changed=true;
+    }else if(cur.sig!==dsig){
+      de.eventId=cur.id;await gcall('update_event',de);CF().digests[d]={id:cur.id,sig:dsig};changed=true;
+    }
+  }
+  if(changed)save();
+}
+function gcalPanel(){
+  var cf=state.config,on=!!cf.gcalOn;
+  var tIn=h('input',{type:'time',id:'gcHora',value:cf.gcalHora||'17:00',onchange:function(e){cf.gcalHora=e.target.value||'17:00';save();scheduleSync(true)}});
+  var eIn=h('input',{type:'text',id:'gcEmail',placeholder:'correo@gmail.com (opcional)',value:cf.gcalEmail||'',onchange:function(e){cf.gcalEmail=e.target.value.trim();save()}});
+  var hasFb=!!(APP.firebase&&APP.firebase.apiKey);
+  function connect(){
+    googleSignIn().then(function(){setGc('Conectando…');scheduleSync(true)}).catch(function(e){setGc('No se pudo conectar: '+((e&&e.code)||'error'))});
+  }
+  var btn=h('button',{class:'btn '+(on?'':'primary'),type:'button',onclick:function(){
+    if(!hasFb){setGc('Google Calendar se activa al configurar Firebase (mira el README).');return}
+    cf.gcalOn=!on;save();
+    if(cf.gcalOn){if(getToken()){setGc('Conectando…');scheduleSync(true)}else connect()}else setGc('');
+    renderView();
+  },text:on?'Desconectar Google Calendar':'Conectar Google Calendar'});
+  var re=(on&&hasFb&&!getToken())?h('button',{class:'btn primary',type:'button',onclick:connect,text:'Reconectar'}):null;
+  return h('section',{class:'panel','aria-label':'Google Calendar'},
+    h('div',{class:'day-head'},h('h2',{text:'Google Calendar'})),
+    h('p',{class:'gc-help',text:'Cada cita nueva o cambiada se guarda en tu Google Calendar con aviso 1 día antes y 1 hora antes. Además, el día anterior a la hora que elijas, recibes un evento con todas las citas del día siguiente.'}),
+    h('div',{class:'row-inline'},
+      h('div',{},h('label',{for:'gcHora',text:'Hora del aviso del día anterior'}),tIn),
+      h('div',{},h('label',{for:'gcEmail',text:'Invitar a este correo'}),eIn)),
+    h('div',{class:'acts'},btn,re,on&&getToken()?h('button',{class:'btn',type:'button',onclick:function(){scheduleSync(true)},text:'Sincronizar ahora'}):null),
+    h('p',{class:'gc-status',id:'gcStatus',role:'status',text:ui.gcs||(on?(getToken()?'Activo':'Falta reconectar'):'Sin conectar')}));
+}
+
+/* Todas las citas */
+function viewCitas(){
+  var wrap=h('div',{});
+  var listBox=h('div',{id:'citasList'});
+  var filters=[['proximas','Próximas'],['pasadas','Pasadas'],['canceladas','Canceladas'],['todas','Todas']];
+  var seg=h('div',{class:'seg',role:'group','aria-label':'Filtrar citas'},filters.map(function(f){
+    return h('button',{type:'button','aria-pressed':String(ui.filter===f[0]),text:f[1],onclick:function(){ui.filter=f[0];renderView()}});
+  }));
+  var search=h('input',{type:'search',id:'q','aria-label':'Buscar cita',placeholder:'Buscar por nombre o servicio',value:ui.q,oninput:function(e){ui.q=e.target.value;fillCitas(listBox)}});
+  wrap.append(h('div',{class:'toolbar'},search,seg),listBox);
+  fillCitas(listBox);
+  return wrap;
+}
+function fillCitas(box){
+  var t=todayStr(),q=norm(ui.q);
+  var list=state.citas.filter(function(c){
+    if(ui.filter==='proximas'&&!(c.fecha>=t&&c.estado!=='cancelada'))return false;
+    if(ui.filter==='pasadas'&&!(c.fecha<t&&c.estado!=='cancelada'))return false;
+    if(ui.filter==='canceladas'&&c.estado!=='cancelada')return false;
+    if(q&&norm(clientOf(c).nombre+' '+c.servicio).indexOf(q)<0)return false;
+    return true;
+  }).sort(byDateTime);
+  if(ui.filter==='pasadas')list.reverse();
+  if(!list.length){box.replaceChildren(h('div',{class:'empty'},h('p',{text:'No hay citas con este filtro.'})));return}
+  var groups=[],cur=null;
+  list.forEach(function(c){
+    if(!cur||cur.f!==c.fecha){cur={f:c.fecha,items:[]};groups.push(cur)}
+    cur.items.push(c);
+  });
+  box.replaceChildren.apply(box,groups.map(function(g){
+    return h('section',{class:'group panel',style:'margin-bottom:12px'},h('h3',{text:fmtLong(g.f)}),h('div',{class:'list'},g.items.map(function(c){return card(c,false)})));
+  }));
+}
+
+/* Clientes */
+function viewClientes(){
+  var box=h('div',{id:'clientsBox'});
+  var search=h('input',{type:'search','aria-label':'Buscar cliente',placeholder:'Buscar por nombre o teléfono',value:ui.cq,oninput:function(e){ui.cq=e.target.value;fillClientes(box)}});
+  var wrap=h('div',{},h('div',{class:'toolbar'},search,h('button',{class:'btn primary',type:'button',onclick:function(){openClienteForm(null)},text:'+ Agregar cliente'})),box);
+  fillClientes(box);return wrap;
+}
+function fillClientes(box){
+  var q=norm(ui.cq),t=todayStr();
+  var list=state.clientes.filter(function(c){return !q||norm(c.nombre+' '+c.telefono).indexOf(q)>=0})
+    .sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es')});
+  if(!list.length){box.replaceChildren(h('div',{class:'empty'},h('p',{text:state.clientes.length?'Ningún cliente coincide con la búsqueda.':'Aún no has agregado clientes.'})));return}
+  box.replaceChildren(h('div',{class:'clients'},list.map(function(cl){
+    var mine=state.citas.filter(function(c){return c.clienteId===cl.id&&c.estado!=='cancelada'});
+    var next=mine.filter(function(c){return c.fecha>=t}).sort(byDateTime)[0];
+    return h('article',{class:'client'},
+      h('h3',{text:cl.nombre}),
+      h('p',{text:cl.telefono||'Sin teléfono'}),
+      h('p',{text:mine.length+(mine.length===1?' cita':' citas')+(next?' · Próxima: '+fmtShort(next.fecha)+', '+fmt12(toMin(next.hora)):'')}),
+      cl.notas?h('p',{text:cl.notas}):null,
+      h('div',{class:'acts'},
+        h('button',{class:'btn small primary',type:'button',onclick:function(){openCitaForm(null,{clienteId:cl.id})},text:'Agendar'}),
+        h('button',{class:'btn small',type:'button',onclick:function(){openClienteForm(cl)},text:'Editar'})));
+  })));
+}
+
+/* ---------- diálogos ---------- */
+var overlay=null,lastFocus=null;
+function closeModal(){
+  if(overlay){overlay.remove();overlay=null;if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}}
+}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&overlay)closeModal()});
+function modal(title,content){
+  closeModal();lastFocus=document.activeElement;
+  overlay=h('div',{class:'overlay',onmousedown:function(e){if(e.target===overlay)closeModal()}},
+    h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-labelledby':'mTitle'},
+      h('div',{class:'modal-head'},h('h2',{id:'mTitle',text:title}),
+        h('button',{class:'icon-btn',type:'button','aria-label':'Cerrar',onclick:closeModal,text:'×'})),
+      content));
+  document.body.append(overlay);
+  var f=overlay.querySelector('input,select,textarea');if(f)f.focus();
+}
+function field(label,id,ctrl,cls,hint){
+  return h('div',{class:cls||''},h('label',{for:id,text:label}),ctrl,hint?h('div',{class:'hint',text:hint}):null);
+}
+function timeOptions(sel){
+  var o=[],found=false;
+  for(var m=SLOT_START;m<SLOT_END;m+=30){o.push(h('option',{value:hhmm(m),text:fmt12(m)}));if(hhmm(m)===sel)found=true}
+  if(sel&&!found)o.push(h('option',{value:sel,text:fmt12(toMin(sel))}));
+  return o;
+}
+function durOptions(){
+  var o=[];for(var m=15;m<=240;m+=15)o.push(h('option',{value:String(m),text:m+' min'}));return o;
+}
+
+function openCitaForm(cita,preset){
+  var isNew=!cita,c=cita||{},p=preset||{};
+  var cl=cita?clientOf(cita):(p.clienteId?state.clientes.filter(function(x){return x.id===p.clienteId})[0]:null)||{nombre:'',telefono:''};
+  var svc=c.servicio||SERVICES[2].n;
+  var dl=h('datalist',{id:'fClientesList'},state.clientes.map(function(x){return h('option',{value:x.nombre})}));
+  var fName=h('input',{type:'text',id:'fName',list:'fClientesList',autocomplete:'off',required:true,value:cl.nombre,placeholder:'Nombre de la persona'});
+  var fPhone=h('input',{type:'tel',id:'fPhone',value:cl.telefono||'',placeholder:'Ej. 300 123 4567'});
+  var fSvc=h('select',{class:'fld',id:'fSvc',value:svc},SERVICES.map(function(s){return h('option',{value:s.n,text:s.n+' ('+s.d+' min)'})}));
+  var fDur=h('select',{class:'fld',id:'fDur',value:String(c.duracion||SERVICES[2].d)},durOptions());
+  var fDate=h('input',{type:'date',id:'fDate',required:true,value:c.fecha||p.fecha||ui.sel});
+  var fTime=h('select',{class:'fld',id:'fTime',value:c.hora||'10:00'},timeOptions(c.hora));
+  var fForma=h('select',{class:'fld',id:'fForma',value:c.forma||''},[h('option',{value:'',text:'Sin definir'})].concat(FORMAS.map(function(x){return h('option',{value:x,text:x})})));
+  var formaBox=field('Forma de uña','fForma',fForma,'full');
+  function toggleForma(){var sv=SERVICES.filter(function(x){return x.n===fSvc.value})[0];formaBox.style.display=(sv&&sv.u)?'':'none'}
+  var fPrice=h('input',{type:'number',id:'fPrice',min:'0',step:'any',value:c.precio||'',placeholder:'Opcional'});
+  var fState=h('select',{class:'fld',id:'fState',value:c.estado||'pendiente'},ESTADOS.map(function(e){return h('option',{value:e[0],text:e[1]})}));
+  var fNotes=h('textarea',{id:'fNotes',placeholder:'Diseño, color, alergias, referencias…',value:c.notas||''});
+  var info=h('div',{id:'fInfo',role:'status','aria-live':'polite',class:'full',style:'display:contents'});
+  var err=h('div',{class:'warn-box',id:'fErr',hidden:true,role:'alert'});
+
+  function refreshConflict(){
+    info.replaceChildren();
+    if(!fDate.value)return;
+    var cf=conflicts(fDate.value,fTime.value,+fDur.value,c.id);
+    if(cf.length){
+      info.append(h('div',{class:'warn-box',text:'Se cruza con '+cf.map(function(x){return clientOf(x).nombre+' ('+fmt12(toMin(x.hora))+')'}).join(', ')+'. Puedes guardar igual si lo necesitas.'}));
+    }else{
+      var end=toMin(fTime.value)+(+fDur.value);
+      info.append(h('div',{class:'ok-box',text:'Horario libre. Termina a las '+fmt12(end)}));
+    }
+  }
+  fSvc.addEventListener('change',function(){
+    var s=SERVICES.filter(function(x){return x.n===fSvc.value})[0];if(s)fDur.value=String(s.d);toggleForma();refreshConflict();
+  });
+  [fDur,fDate,fTime].forEach(function(x){x.addEventListener('change',refreshConflict)});
+  fName.addEventListener('change',function(){
+    var m=state.clientes.filter(function(x){return norm(x.nombre)===norm(fName.value)})[0];
+    if(m&&!fPhone.value)fPhone.value=m.telefono||'';
+  });
+
+  var delBtn=null;
+  if(!isNew){
+    delBtn=h('button',{class:'btn danger spacer',type:'button',onclick:function(){
+      if(!delBtn.classList.contains('armed')){delBtn.classList.add('armed');delBtn.textContent='Confirmar eliminar';return}
+      if(c.gcalId)state.config.gcalTrash.push(c.gcalId);
+      state.citas=state.citas.filter(function(x){return x.id!==c.id});closeModal();commit('Cita eliminada');
+    },text:'Eliminar'});
+  }
+  var form=h('form',{class:'form',novalidate:true,onsubmit:function(e){
+    e.preventDefault();
+    var name=fName.value.trim();
+    if(!name||!fDate.value){err.hidden=false;err.textContent='Escribe el nombre y elige una fecha para guardar la cita.';return}
+    var client=state.clientes.filter(function(x){return norm(x.nombre)===norm(name)})[0];
+    if(!client){client={id:uid(),nombre:name,telefono:'',notas:''};state.clientes.push(client)}
+    if(fPhone.value.trim())client.telefono=fPhone.value.trim();
+    var data={clienteId:client.id,servicio:fSvc.value,duracion:+fDur.value,fecha:fDate.value,hora:fTime.value,
+      forma:fForma.value,precio:fPrice.value===''?0:+fPrice.value,notas:fNotes.value.trim(),estado:fState.value};
+    if(isNew){
+      data.id=uid();data.historial=[];data.creada=new Date().toISOString();
+      state.citas.push(data);ui.sel=data.fecha;ui.month=firstOfMonth(parseYmd(data.fecha));
+      closeModal();commit('Cita agendada para '+fmtShort(data.fecha));
+    }else{
+      if(c.fecha!==data.fecha||c.hora!==data.hora){
+        c.historial=(c.historial||[]).concat([{fecha:c.fecha,hora:c.hora}]);
+      }
+      Object.keys(data).forEach(function(k){c[k]=data[k]});
+      ui.sel=c.fecha;ui.month=firstOfMonth(parseYmd(c.fecha));
+      closeModal();commit('Cambios guardados');
+    }
+  }},
+    dl,
+    field('Nombre','fName',fName,'full'),
+    field('Teléfono / WhatsApp','fPhone',fPhone,'full'),
+    field('Servicio','fSvc',fSvc,'full'),
+    field('Fecha','fDate',fDate),
+    field('Hora','fTime',fTime),
+    field('Duración','fDur',fDur),
+    field('Precio','fPrice',fPrice),formaBox,
+    isNew?null:field('Estado','fState',fState,'full'),
+    field('Notas','fNotes',fNotes,'full'),
+    info,err,
+    h('div',{class:'form-actions'},delBtn,
+      h('button',{class:'btn',type:'button',onclick:closeModal,text:'Cancelar'}),
+      h('button',{class:'btn primary',type:'submit',text:isNew?'Agendar cita':'Guardar cambios'})));
+  modal(isNew?'Nueva cita':'Editar cita',form);
+  toggleForma();refreshConflict();
+}
+
+function openReagendar(c){
+  var cl=clientOf(c);
+  var fDate=h('input',{type:'date',id:'rDate',value:c.fecha});
+  var fTime=h('select',{class:'fld',id:'rTime',value:c.hora},timeOptions(c.hora));
+  var info=h('div',{role:'status','aria-live':'polite',style:'display:contents'});
+  function refresh(){
+    info.replaceChildren();
+    if(!fDate.value)return;
+    var cf=conflicts(fDate.value,fTime.value,c.duracion,c.id);
+    info.append(cf.length?h('div',{class:'warn-box',text:'Se cruza con '+cf.map(function(x){return clientOf(x).nombre+' ('+fmt12(toMin(x.hora))+')'}).join(', ')+'.'}):
+      h('div',{class:'ok-box',text:'Horario libre. Termina a las '+fmt12(toMin(fTime.value)+c.duracion)}));
+  }
+  fDate.addEventListener('change',refresh);fTime.addEventListener('change',refresh);
+  var form=h('form',{class:'form',onsubmit:function(e){
+    e.preventDefault();
+    if(!fDate.value)return;
+    if(fDate.value===c.fecha&&fTime.value===c.hora){closeModal();return}
+    c.historial=(c.historial||[]).concat([{fecha:c.fecha,hora:c.hora}]);
+    c.fecha=fDate.value;c.hora=fTime.value;c.recordado=false;
+    if(c.estado==='cancelada'||c.estado==='realizada')c.estado='pendiente';
+    ui.sel=c.fecha;ui.month=firstOfMonth(parseYmd(c.fecha));
+    closeModal();commit('Cita reagendada para '+fmtShort(c.fecha));
+  }},
+    h('p',{class:'full',style:'margin:0;color:var(--muted)',text:cl.nombre+' · '+c.servicio+'. Ahora: '+fmtLong(c.fecha)+', '+fmt12(toMin(c.hora))}),
+    field('Nueva fecha','rDate',fDate),field('Nueva hora','rTime',fTime),info,
+    h('div',{class:'form-actions'},
+      h('button',{class:'btn',type:'button',onclick:closeModal,text:'Cancelar'}),
+      h('button',{class:'btn primary',type:'submit',text:'Reagendar'})));
+  modal('Reagendar cita',form);refresh();
+}
+
+function openClienteForm(cl){
+  var isNew=!cl,c=cl||{};
+  var fName=h('input',{type:'text',id:'cName',value:c.nombre||'',placeholder:'Nombre completo'});
+  var fPhone=h('input',{type:'tel',id:'cPhone',value:c.telefono||'',placeholder:'Ej. 300 123 4567'});
+  var fNotes=h('textarea',{id:'cNotes',value:c.notas||'',placeholder:'Preferencias, alergias, forma de uña…'});
+  var err=h('div',{class:'warn-box',hidden:true,role:'alert'});
+  var delBtn=null;
+  if(!isNew){
+    var has=state.citas.some(function(x){return x.clienteId===c.id});
+    delBtn=h('button',{class:'btn danger spacer',type:'button',onclick:function(){
+      if(has){err.hidden=false;err.textContent='Esta persona tiene citas. Elimina o mueve sus citas antes de borrarla.';return}
+      if(!delBtn.classList.contains('armed')){delBtn.classList.add('armed');delBtn.textContent='Confirmar eliminar';return}
+      state.clientes=state.clientes.filter(function(x){return x.id!==c.id});closeModal();commit('Cliente eliminado');
+    },text:'Eliminar'});
+  }
+  var form=h('form',{class:'form',onsubmit:function(e){
+    e.preventDefault();
+    var name=fName.value.trim();
+    if(!name){err.hidden=false;err.textContent='Escribe el nombre para guardar.';return}
+    var dup=state.clientes.filter(function(x){return x.id!==c.id&&norm(x.nombre)===norm(name)})[0];
+    if(dup){err.hidden=false;err.textContent='Ya existe un cliente con ese nombre.';return}
+    if(isNew)state.clientes.push({id:uid(),nombre:name,telefono:fPhone.value.trim(),notas:fNotes.value.trim()});
+    else{c.nombre=name;c.telefono=fPhone.value.trim();c.notas=fNotes.value.trim()}
+    closeModal();commit(isNew?'Cliente agregado':'Cliente actualizado');
+  }},
+    field('Nombre','cName',fName,'full'),field('Teléfono / WhatsApp','cPhone',fPhone,'full'),field('Notas','cNotes',fNotes,'full'),err,
+    h('div',{class:'form-actions'},delBtn,
+      h('button',{class:'btn',type:'button',onclick:closeModal,text:'Cancelar'}),
+      h('button',{class:'btn primary',type:'submit',text:'Guardar'})));
+  modal(isNew?'Agregar cliente':'Editar cliente',form);
+}
+
+/* ---------- ejemplos ---------- */
+function loadExamples(){
+  var t=todayStr();
+  var people=[['Camila Rojas','573001112233'],['Valentina Mora','573104445566'],['Daniela Pérez','573207778899'],['Laura Gómez','573155550011'],['Sofía Herrera','573009990022']];
+  var ids=people.map(function(p){var o={id:uid(),nombre:p[0],telefono:p[1],notas:'',ejemplo:true};state.clientes.push(o);return o.id});
+  var plan=[[0,0,'10:00',1,'confirmada'],[0,1,'12:00',3,'pendiente'],[0,3,'15:30',4,'pendiente'],[1,2,'09:30',3,'confirmada'],[2,4,'11:00',5,'pendiente'],[-3,0,'16:00',1,'realizada'],[4,1,'14:00',2,'pendiente']];
+  plan.forEach(function(r){
+    var s=SERVICES[r[3]];
+    state.citas.push({id:uid(),clienteId:ids[r[1]],servicio:s.n,duracion:s.d,fecha:addDays(t,r[0]),hora:r[2],forma:s.u&&s.d>=100?FORMAS[r[1]%4]:'',precio:s.d>=100?150000:60000,
+      notas:r[3]===2?'Francés con moño blanco':'',estado:r[4],historial:[],ejemplo:true,creada:new Date().toISOString()});
+  });
+  commit('Ejemplos cargados');
+}
+function clearExamples(){
+  state.citas=state.citas.filter(function(c){return !c.ejemplo});
+  state.clientes=state.clientes.filter(function(c){return !c.ejemplo});
+  commit('Ejemplos borrados');
+}
+
+document.getElementById('btnNew').addEventListener('click',function(){openCitaForm(null,{fecha:ui.sel})});
+setStatus();render();initStore();
+})();
+</script>
+</body>
+</html>
