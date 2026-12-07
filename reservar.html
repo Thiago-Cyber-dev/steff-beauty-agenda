@@ -159,6 +159,14 @@ function init(){
     },function(){showErr('loadErr','No se pudieron cargar los horarios. Revisa tu conexión y recarga la página.')});
   }).catch(function(){showErr('loadErr','No se pudo cargar la página de reservas. Revisa tu conexión y recarga.')});
 }
+/* Fotos por servicio: así se ven aunque la agenda aún no haya publicado la versión nueva. */
+var IMGS={'Semipermanente':'img/unas/semipermanente.jpg','Base rubber + Semipermanente':'img/unas/baserubber.jpg','Dipping':'img/unas/dipping.jpg','Baño en acrílico o poly gel':'img/unas/polygel.jpg',
+  'Acrílicas largo #1':'img/unas/acrilicas.jpg','Acrílicas largo #2':'img/unas/acrilicas.jpg','Acrílicas largo #3':'img/unas/acrilicas.jpg','Acrílicas largo #4':'img/unas/acrilicas.jpg',
+  'Poly gel largo #1':'img/unas/polygel.jpg','Poly gel largo #2':'img/unas/polygel.jpg','Poly gel largo #3':'img/unas/polygel.jpg','Poly gel largo #4':'img/unas/polygel.jpg',
+  'Retoque de acrílico':'img/unas/acrilicas.jpg','Retoque de poly gel':'img/unas/polygel.jpg','Soft gel cualquier largo':'img/unas/softgel.jpg','Retoque de soft gel':'img/unas/softgel.jpg',
+  'Dual + builder gel':'img/unas/dualbuilder.jpg','Lifting de pestañas':'img/pestanas/lifting.jpg','Laminado de cejas + sombreado de henna':'img/cejas/laminado.jpg',
+  'Aura':'img/pestanas/aura.jpg','Hawaiano':'img/pestanas/hawaiano.jpg','Griego':'img/pestanas/griego.jpg','Wispy':'img/pestanas/wispy.jpg','Megavolumen':'img/pestanas/megavolumen.jpg','Egipcio':'img/pestanas/egipcio.jpg'};
+function imgOf(x){return x.i||IMGS[x.n]||''}
 var cat=null,forma='';
 ['Ballerina','Coffin','Cuadrada','Stiletto'].forEach(function(f){
   var b=document.createElement('button');b.type='button';b.className='cat';b.textContent=f;b.setAttribute('role','radio');b.setAttribute('aria-checked','false');
@@ -192,14 +200,14 @@ function drawMenu(){
   var items=(av.servicios||[]).filter(function(x){return (x.g||'Servicios')===cat});
   cb.hidden=!items.length;
   if(!items.length)return;
-  var okImg=function(x){return x.i&&/^img\/[\w\/.-]+$/.test(x.i)};
+  var okImg=function(x){var i=imgOf(x);return i&&/^img\/[\w\/.-]+$/.test(i)};
   var hasImg=items.every(okImg);
   cb.className='cards'+(hasImg?'':' menu');
   var fb=$('formaBox');if(fb)fb.hidden=cat!=='Uñas';var mb=$('maqBox');if(mb)mb.hidden=cat!=='Maquillaje';
   var t=document.createElement('p');t.className='cards-t';t.textContent=hasImg?'Toca el diseño que quieres':'Toca el servicio que quieres';cb.append(t);
   items.forEach(function(x){
     var b=document.createElement('button');b.type='button';b.className='cd';b.dataset.n=x.n;b.setAttribute('aria-pressed','false');
-    if(okImg(x)){var im=document.createElement('img');im.src=x.i;im.alt=hasImg?x.n:'';im.loading='lazy';b.append(im)}
+    if(okImg(x)){var im=document.createElement('img');im.src=imgOf(x);im.alt=hasImg?x.n:'';im.loading='lazy';b.append(im)}
     var sp=document.createElement('span'),st=document.createElement('strong'),pr=document.createElement('em');
     st.textContent=x.n;pr.textContent=(x.p?(x.dd?'Desde ':'')+money(x.p)+' · ':'')+x.d+' min';sp.append(st,pr);
     b.append(sp);b.onclick=function(){$('svc').value=x.n;$('svc').dispatchEvent(new Event('change'))};cb.append(b);
