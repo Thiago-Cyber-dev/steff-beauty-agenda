@@ -189,6 +189,7 @@ textarea{resize:vertical;min-height:70px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <link rel="stylesheet" href="polish.css">
+<script>try{var t=localStorage.getItem("steffTheme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body>
 <div class="app">
@@ -198,6 +199,7 @@ textarea{resize:vertical;min-height:70px}
       <div><h1>Steff Beauty Studio</h1><p>Uñas, cejas y pestañas · Studio privado, Vista Hermosa, Bogotá</p></div>
     </div>
     <div class="save-state" id="saveState" role="status"><i></i><span>Cargando…</span></div>
+    <div class="theme" role="group" aria-label="Apariencia de la agenda"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">☀ Claro</button><button type="button" data-t="dark">☾ Oscuro</button></div>
     <button class="btn small" id="btnOut" type="button" hidden>Salir</button>
     <button class="btn primary" id="btnNew" type="button">+ Nueva cita</button>
   </header>
@@ -1443,6 +1445,19 @@ document.getElementById('fileRestore').addEventListener('change',function(e){
 });
 document.getElementById('btnNew').addEventListener('click',function(){openCitaForm(null,{fecha:ui.sel})});
 setStatus();render();initStore();
+})();
+</script>
+<script>
+(function(){
+  var root=document.documentElement;
+  function cur(){var a=root.getAttribute('data-theme');return a==='light'||a==='dark'?a:'auto'}
+  function mark(){var c=cur();document.querySelectorAll('.theme button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.t===c))})}
+  document.querySelectorAll('.theme button').forEach(function(b){b.onclick=function(){
+    var t=b.dataset.t;if(t==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',t);
+    try{if(t==='auto')localStorage.removeItem('steffTheme');else localStorage.setItem('steffTheme',t)}catch(e){}
+    mark();
+  }});
+  mark();
 })();
 </script>
 </body>

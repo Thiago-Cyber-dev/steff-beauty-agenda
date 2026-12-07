@@ -273,3 +273,6 @@ label.other{font-size:.82rem;color:var(--muted,#8a6a78);margin-top:2px}
 :root[data-theme="dark"] .theme{background:rgba(0,0,0,.35)}
 header:not(.top){padding-top:52px}
 @media (min-width:480px){header:not(.top){padding-top:26px}}
+
+header.top .theme{position:static;flex:none;order:5}
+@media (max-width:600px){header.top .theme{order:0;flex:1 1 100%;justify-content:center}}
