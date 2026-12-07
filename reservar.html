@@ -20,8 +20,10 @@
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
-  :root{--bg:#141013;--surface:#1f171b;--ink:#fbeef3;--muted:#b9a0aa;--line:#3a2831;--accent:#ff7fae;--accent-ink:#2b0a18;--soft:#321f28;--ok:#52d6a4;--ok-bg:#16352b;--bad:#ff8b80;--bad-bg:#3d1b19;color-scheme:dark}
+  :root:not([data-theme="light"]){--bg:#141013;--surface:#1f171b;--ink:#fbeef3;--muted:#b9a0aa;--line:#3a2831;--accent:#ff7fae;--accent-ink:#2b0a18;--soft:#321f28;--ok:#52d6a4;--ok-bg:#16352b;--bad:#ff8b80;--bad-bg:#3d1b19;color-scheme:dark}
 }
+:root[data-theme="dark"]{--bg:#141013;--surface:#1f171b;--ink:#fbeef3;--muted:#b9a0aa;--line:#3a2831;--accent:#ff7fae;--accent-ink:#2b0a18;--soft:#321f28;--ok:#52d6a4;--ok-bg:#16352b;--bad:#ff8b80;--bad-bg:#3d1b19;color-scheme:dark}
+:root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0}
 [hidden]{display:none!important}
@@ -67,12 +69,14 @@ textarea{min-height:76px;resize:vertical}
 .done dd{margin:0;font-weight:600}
 </style>
 <link rel="stylesheet" href="polish.css">
+<script>try{var t=localStorage.getItem("steffTheme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body>
 <div class="wrap">
   <header>
     <img class="logo-img" alt="Logo de Steff Beauty Studio" src="img/logo.jpg" width="56" height="56">
     <div><h1>Steff Beauty Studio</h1><p>Reserva tu cita · Vista Hermosa, Bogotá</p></div>
+    <div class="theme" role="group" aria-label="Apariencia de la página"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">☀ Claro</button><button type="button" data-t="dark">☾ Oscuro</button></div>
   </header>
 
   <section class="card" id="formCard">
@@ -411,6 +415,17 @@ function finish(nombre,s,d,m){
 $('again').addEventListener('click',function(){
   $('form').reset();picked=[];pick=null;fotos=[];drawThumbs();drawMenu();drawSlots();reveal();window.scrollTo(0,0);$('doneCard').hidden=true;$('formCard').hidden=false;
 });
+(function(){
+  var root=document.documentElement;
+  function cur(){var a=root.getAttribute('data-theme');return a==='light'||a==='dark'?a:'auto'}
+  function mark(){var c=cur();document.querySelectorAll('.theme button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.t===c))})}
+  document.querySelectorAll('.theme button').forEach(function(b){b.onclick=function(){
+    var t=b.dataset.t;if(t==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',t);
+    try{if(t==='auto')localStorage.removeItem('steffTheme');else localStorage.setItem('steffTheme',t)}catch(e){}
+    mark();
+  }});
+  mark();
+})();
 init();
 })();
 </script>
