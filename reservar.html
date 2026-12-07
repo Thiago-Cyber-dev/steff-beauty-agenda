@@ -86,7 +86,12 @@ textarea{min-height:76px;resize:vertical}
         <div class="cats" id="cats" role="radiogroup" aria-labelledby="catLbl"></div>
         <select id="svc" aria-label="Servicio" hidden></select>
         <div class="hint" id="arteNote"></div>
-        <div class="cards" id="cards" hidden></div></div>
+        <div class="cards" id="cards" hidden></div>
+        <div class="forma" id="formaBox" hidden>
+          <span class="lbl">Forma de uña (opcional)</span>
+          <img src="img/formas.jpg" alt="Formas de uña: ballerina, coffin, cuadrada y stiletto" loading="lazy">
+          <div class="cats" id="formas" role="radiogroup" aria-label="Forma de uña"></div>
+        </div></div>
       <h2 class="step">Día y hora</h2>
       <div><label for="fecha">Día</label><input type="date" id="fecha" required></div>
       <div><span class="lbl" id="slotsLbl">Hora disponible</span>
@@ -150,7 +155,12 @@ function init(){
     },function(){showErr('loadErr','No se pudieron cargar los horarios. Revisa tu conexión y recarga la página.')});
   }).catch(function(){showErr('loadErr','No se pudo cargar la página de reservas. Revisa tu conexión y recarga.')});
 }
-var cat=null;
+var cat=null,forma='';
+['Ballerina','Coffin','Cuadrada','Stiletto'].forEach(function(f){
+  var b=document.createElement('button');b.type='button';b.className='cat';b.textContent=f;b.setAttribute('role','radio');b.setAttribute('aria-checked','false');
+  b.onclick=function(){forma=forma===f?'':f;[].forEach.call($('formas').children,function(x){x.setAttribute('aria-checked',String(x.textContent===forma))})};
+  $('formas').append(b);
+});
 function catName(g){return g==='Otros'?'Cejas y otros':g}
 function fillServices(){
   var sel=$('svc'),cur=sel.value;sel.replaceChildren();
@@ -178,12 +188,14 @@ function drawMenu(){
   var items=(av.servicios||[]).filter(function(x){return (x.g||'Servicios')===cat});
   cb.hidden=!items.length;
   if(!items.length)return;
-  var hasImg=items.some(function(x){return x.i&&/^img\/[\w\/.-]+$/.test(x.i)});
+  var okImg=function(x){return x.i&&/^img\/[\w\/.-]+$/.test(x.i)};
+  var hasImg=items.every(okImg);
   cb.className='cards'+(hasImg?'':' menu');
+  var fb=$('formaBox');if(fb)fb.hidden=cat!=='Uñas';
   var t=document.createElement('p');t.className='cards-t';t.textContent=hasImg?'Toca el diseño que quieres':'Toca el servicio que quieres';cb.append(t);
   items.forEach(function(x){
     var b=document.createElement('button');b.type='button';b.className='cd';b.dataset.n=x.n;b.setAttribute('aria-pressed','false');
-    if(x.i&&/^img\/[\w\/.-]+$/.test(x.i)){var im=document.createElement('img');im.src=x.i;im.alt=x.n;im.loading='lazy';b.append(im)}
+    if(okImg(x)){var im=document.createElement('img');im.src=x.i;im.alt=hasImg?x.n:'';im.loading='lazy';b.append(im)}
     var sp=document.createElement('span'),st=document.createElement('strong'),pr=document.createElement('em');
     st.textContent=x.n;pr.textContent=(x.p?money(x.p)+' · ':'')+x.d+' min';sp.append(st,pr);
     b.append(sp);b.onclick=function(){$('svc').value=x.n;$('svc').dispatchEvent(new Event('change'))};cb.append(b);
@@ -283,7 +295,7 @@ $('form').addEventListener('submit',function(e){
   if(log.length&&Date.now()-log[log.length-1]<60000){showErr('formErr','Espera un minuto antes de enviar otra solicitud.');return}
   sending=true;$('send').disabled=true;$('send').textContent='Enviando…';
   var doc={
-    nombre:nombre,telefono:tel,servicio:s.n,fecha:d,hora:hhmm(pick),notas:$('notas').value.trim(),
+    nombre:nombre,telefono:tel,servicio:s.n,fecha:d,hora:hhmm(pick),notas:((forma&&cat==='Uñas'?'Forma de uña: '+forma+'. ':'')+$('notas').value.trim()).slice(0,300),
     estado:'nueva',creada:firebase.firestore.FieldValue.serverTimestamp()
   };
   if(fotos.length)doc.imagenes=fotos.slice();

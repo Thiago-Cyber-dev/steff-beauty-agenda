@@ -186,3 +186,11 @@ img{max-width:100%}
 
 .cards.menu .cd{border-color:var(--line)}
 .cards.menu .cd[aria-pressed=true]{border-color:var(--accent)}
+
+/* Menú con miniaturas y guía de formas */
+.cards.menu .cd{padding:0;align-items:stretch}
+.cards.menu .cd img{width:64px;height:auto;min-height:64px;aspect-ratio:1/1;object-fit:cover;object-position:center 30%;flex:none;border-radius:0}
+.cards.menu .cd span{align-self:center}
+.forma{margin-top:14px}
+.forma img{width:100%;border-radius:18px;display:block;margin:6px 0 10px;box-shadow:var(--shadow)}
+.cards .cd img{object-position:center 30%}

@@ -225,15 +225,23 @@ function defaultServices(){
     u('Soft gel cualquier largo',90000,150),u('Retoque de soft gel',85000,120),
     u('Retiro de acrílico, poly gel o soft gel',15000,30),u('Retiro de semipermanente',10000,20),u('Reparación de uña',10000,20),
     l('Aura',90000,120),l('Hawaiano',90000,120),l('Griego',95000,120),l('Wispy',100000,120),l('Megavolumen',120000,150),l('Egipcio',100000,120),
+    u('Dual + builder gel',0,120),
+    l('Lifting de pestañas',65000,90),
+    {n:'Laminado de cejas + sombreado de henna',g:'Otros',p:60000,d:60,a:1},
     {n:'Cejas',g:'Otros',p:0,d:45,a:1},{n:'Otro servicio',g:'Otros',p:0,d:60,a:1}
   ];
 }
-var IMGS={'Aura':'img/pestanas/aura.jpg','Hawaiano':'img/pestanas/hawaiano.jpg','Griego':'img/pestanas/griego.jpg','Wispy':'img/pestanas/wispy.jpg','Megavolumen':'img/pestanas/megavolumen.jpg','Egipcio':'img/pestanas/egipcio.jpg'};
+var IMGS={'Semipermanente':'img/unas/semipermanente.jpg','Base rubber + Semipermanente':'img/unas/baserubber.jpg','Dipping':'img/unas/dipping.jpg','Baño en acrílico o poly gel':'img/unas/polygel.jpg',
+  'Acrílicas largo #1':'img/unas/acrilicas.jpg','Acrílicas largo #2':'img/unas/acrilicas.jpg','Acrílicas largo #3':'img/unas/acrilicas.jpg','Acrílicas largo #4':'img/unas/acrilicas.jpg',
+  'Poly gel largo #1':'img/unas/polygel.jpg','Poly gel largo #2':'img/unas/polygel.jpg','Poly gel largo #3':'img/unas/polygel.jpg','Poly gel largo #4':'img/unas/polygel.jpg',
+  'Retoque de acrílico':'img/unas/acrilicas.jpg','Retoque de poly gel':'img/unas/polygel.jpg','Soft gel cualquier largo':'img/unas/softgel.jpg','Retoque de soft gel':'img/unas/softgel.jpg',
+  'Dual + builder gel':'img/unas/dualbuilder.jpg','Lifting de pestañas':'img/pestanas/lifting.jpg','Laminado de cejas + sombreado de henna':'img/cejas/laminado.jpg',
+  'Aura':'img/pestanas/aura.jpg','Hawaiano':'img/pestanas/hawaiano.jpg','Griego':'img/pestanas/griego.jpg','Wispy':'img/pestanas/wispy.jpg','Megavolumen':'img/pestanas/megavolumen.jpg','Egipcio':'img/pestanas/egipcio.jpg'};
 function SV(){return state.config.servicios}
 function recargo(hh){var x=state.config.horarios.filter(function(o){return o.h===hh})[0];return x?(+x.x||0):0}
 function svcActivos(){return SV().filter(function(x){return x.a!==0})}
 function svcObj(n){return SV().filter(function(x){return x.n===n})[0]}
-var FORMAS=['Stiletto','Coffin','Square','Almond'];
+var FORMAS=['Ballerina','Coffin','Cuadrada','Stiletto'];
 var ESTADOS=[['pendiente','Pendiente'],['confirmada','Confirmada'],['realizada','Realizada'],['cancelada','Cancelada']];
 var SLOT_START=6*60, SLOT_END=22*60;
 function defaultHorarios(){return [['07:00',10000],['09:00',0],['11:00',0],['13:00',0],['15:00',0],['17:00',0],['19:00',10000]].map(function(a){return {h:a[0],x:a[1]}})}
@@ -292,6 +300,8 @@ function cfg(c){
   if(typeof c.nailArt!=='number'||c.nailArt<0)c.nailArt=NAIL_ART_DEFAULT;
   if(!Array.isArray(c.horarios)||!c.horarios.length)c.horarios=defaultHorarios();
   if(!c.v2){c.v2=1;c.servicios.forEach(function(x){if(x.d===150)x.d=120})}
+  if(!c.v3){c.v3=1;defaultServices().filter(function(x){return ['Dual + builder gel','Lifting de pestañas','Laminado de cejas + sombreado de henna'].indexOf(x.n)>=0}).forEach(function(x){
+    if(!c.servicios.some(function(o){return o.n===x.n}))c.servicios.splice(Math.max(0,c.servicios.length-2),0,x)})}
   return c;
 }
 function clean(d){
@@ -901,8 +911,9 @@ function aceptarSolicitud(x){
   if(!client){client={id:uid(),nombre:name,telefono:x.telefono||'',notas:''};state.clientes.push(client)}
   else if(x.telefono&&!client.telefono)client.telefono=x.telefono;
   var sv=svcByName(x.servicio);
-  var c={id:uid(),clienteId:client.id,servicio:sv.n,duracion:sv.d,fecha:x.fecha,hora:x.hora,precio:(+sv.p||0)+recargo(x.hora),abono:ABONO,abonoOk:false,forma:'',
-    notas:x.notas||'',estado:'pendiente',historial:[],creada:new Date().toISOString(),origen:'web'};
+  var fm=/^Forma de uña: ([^.]+)\.\s*/.exec(x.notas||''),forma=fm?fm[1].trim():'',nts=fm?String(x.notas).slice(fm[0].length):(x.notas||'');
+  var c={id:uid(),clienteId:client.id,servicio:sv.n,duracion:sv.d,fecha:x.fecha,hora:x.hora,precio:(+sv.p||0)+recargo(x.hora),abono:ABONO,abonoOk:false,forma:forma,
+    notas:nts,estado:'pendiente',historial:[],creada:new Date().toISOString(),origen:'web'};
   var imgs=(x.imagenes||[]).filter(function(u){return typeof u==='string'});
   if(imgs.length){c.diseno=imgs.length;fb.db.collection('disenos').doc(c.id).set({imagenes:imgs}).catch(function(){toast('No se pudieron guardar las fotos del diseño.')})}
   state.citas.push(c);
@@ -1114,7 +1125,7 @@ function openCitaForm(cita,preset){
   var fDur=h('select',{class:'fld',id:'fDur',value:String(c.duracion||(svcObj(svc)||{d:60}).d)},durOptions());
   var fDate=h('input',{type:'date',id:'fDate',required:true,value:c.fecha||p.fecha||ui.sel});
   var fTime=h('select',{class:'fld',id:'fTime',value:c.hora||'10:00'},timeOptions(c.hora));
-  var fForma=h('select',{class:'fld',id:'fForma',value:c.forma||''},[h('option',{value:'',text:'Sin definir'})].concat(FORMAS.map(function(x){return h('option',{value:x,text:x})})));
+  var fForma=h('select',{class:'fld',id:'fForma',value:c.forma||''},[h('option',{value:'',text:'Sin definir'})].concat((c.forma&&FORMAS.indexOf(c.forma)<0?FORMAS.concat([c.forma]):FORMAS).map(function(x){return h('option',{value:x,text:x})})));
   var formaBox=field('Forma de uña','fForma',fForma,'full');
   function toggleForma(){var sv=svcObj(fSvc.value);formaBox.style.display=(sv&&sv.u)?'':'none'}
   var fAbono=h('input',{type:'number',id:'fAbono',min:'0',step:'any',value:String(c.abono===undefined?ABONO:c.abono)});
