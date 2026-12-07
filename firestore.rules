@@ -23,9 +23,14 @@ service cloud.firestore {
       allow write: if esDueno();
     }
 
+    // Fotos de diseño de citas ya aceptadas: solo las dueñas.
+    match /disenos/{id} {
+      allow read, write: if esDueno();
+    }
+
     // Solicitudes de cita: cualquiera puede CREAR una, nadie salvo las dueñas puede leer, cambiar o borrar.
     match /solicitudes/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['nombre','telefono','servicio','fecha','hora','notas','estado','creada'])
+      allow create: if request.resource.data.keys().hasOnly(['nombre','telefono','servicio','fecha','hora','notas','imagenes','estado','creada'])
         && request.resource.data.keys().hasAll(['nombre','telefono','servicio','fecha','hora','estado','creada'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 2 && request.resource.data.nombre.size() <= 80
         && request.resource.data.telefono is string && request.resource.data.telefono.size() >= 7 && request.resource.data.telefono.size() <= 20
@@ -33,6 +38,11 @@ service cloud.firestore {
         && request.resource.data.fecha is string && request.resource.data.fecha.size() == 10
         && request.resource.data.hora is string && request.resource.data.hora.size() == 5
         && (!('notas' in request.resource.data) || (request.resource.data.notas is string && request.resource.data.notas.size() <= 300))
+        && (!('imagenes' in request.resource.data) || (
+              request.resource.data.imagenes is list && request.resource.data.imagenes.size() <= 3
+              && (request.resource.data.imagenes.size() < 1 || (request.resource.data.imagenes[0] is string && request.resource.data.imagenes[0].size() < 300000))
+              && (request.resource.data.imagenes.size() < 2 || (request.resource.data.imagenes[1] is string && request.resource.data.imagenes[1].size() < 300000))
+              && (request.resource.data.imagenes.size() < 3 || (request.resource.data.imagenes[2] is string && request.resource.data.imagenes[2].size() < 300000))))
         && request.resource.data.estado == 'nueva'
         && request.resource.data.creada == request.time;
       allow read, update, delete: if esDueno();

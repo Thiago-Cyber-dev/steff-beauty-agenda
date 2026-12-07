@@ -49,6 +49,7 @@ textarea{min-height:76px;resize:vertical}
 .btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:12px 18px;font-weight:600;cursor:pointer;text-decoration:none;text-align:center;display:inline-block}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn:disabled{opacity:.55;cursor:not-allowed}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.thumbs .th{position:relative}.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#ccc);display:block}.thumbs button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#222;color:#fff;font-size:15px;line-height:1;cursor:pointer}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .done{text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
 .done h2{font-family:var(--font-display);margin:0}
@@ -76,6 +77,11 @@ textarea{min-height:76px;resize:vertical}
         <div class="slots" id="slots" role="radiogroup" aria-labelledby="slotsLbl"></div>
         <div class="hint" id="slotsHint">Elige un día para ver los horarios libres.</div></div>
       <div><label for="notas">Notas (opcional)</label><textarea id="notas" maxlength="300" placeholder="Forma de uña, diseño, referencias…"></textarea></div>
+      <div><span class="lbl">Foto del diseño que quieres (opcional)</span>
+        <input type="file" id="fotos" accept="image/*" multiple hidden>
+        <button class="btn ghost" id="addFoto" type="button">+ Subir foto(s)</button>
+        <div class="hint">Hasta 3 imágenes de referencia. Así Stefany prepara tu diseño antes de la cita.</div>
+        <div class="thumbs" id="thumbs"></div></div>
       <div class="hp" aria-hidden="true"><label for="web">No llenar</label><input type="text" id="web" tabindex="-1" autocomplete="off"></div>
       <div class="note" id="abonoNote">Tu cita queda <strong>pendiente</strong> hasta que te confirmemos por WhatsApp. Para confirmarla se pide un abono de <strong id="abonoVal">$20.000</strong>, que se descuenta del valor del servicio.</div>
       <div class="msg err" id="formErr" hidden></div>
@@ -164,6 +170,43 @@ function drawSlots(){
 $('fecha').addEventListener('change',drawSlots);
 $('svc').addEventListener('change',drawSlots);
 
+/* Fotos de referencia: se reducen en el celular y se guardan junto a la solicitud */
+var fotos=[];
+function drawThumbs(){
+  var box=$('thumbs');box.replaceChildren();
+  fotos.forEach(function(u,i){
+    var w=document.createElement('div');w.className='th';
+    var im=document.createElement('img');im.src=u;im.alt='Foto '+(i+1);
+    var b=document.createElement('button');b.type='button';b.textContent='×';b.setAttribute('aria-label','Quitar foto');
+    b.onclick=function(){fotos.splice(i,1);drawThumbs()};
+    w.append(im,b);box.append(w);
+  });
+  $('addFoto').hidden=fotos.length>=3;
+}
+function shrink(file){
+  return new Promise(function(ok,no){
+    var url=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){
+      var m=900,r=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');
+      c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      var q=.72,d=c.toDataURL('image/jpeg',q);
+      while(d.length>220000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q)}
+      d.length>260000?no():ok(d);
+    };
+    im.onerror=function(){URL.revokeObjectURL(url);no()};
+    im.src=url;
+  });
+}
+$('addFoto').addEventListener('click',function(){$('fotos').click()});
+$('fotos').addEventListener('change',function(e){
+  var files=Array.prototype.slice.call(e.target.files).filter(function(f){return /^image\//.test(f.type)}).slice(0,3-fotos.length);
+  e.target.value='';
+  showErr('formErr','');
+  files.reduce(function(p,f){return p.then(function(){return shrink(f).then(function(d){fotos.push(d)},function(){showErr('formErr','No pude leer una de las imágenes. Prueba con otra (JPG o PNG).')})})},Promise.resolve()).then(drawThumbs);
+});
+drawThumbs();
+
 $('form').addEventListener('submit',function(e){
   e.preventDefault();
   if(sending)return;
@@ -177,10 +220,12 @@ $('form').addEventListener('submit',function(e){
   if(log.length>=3){showErr('formErr','Ya enviaste varias solicitudes hoy. Escríbenos por WhatsApp.');return}
   if(log.length&&Date.now()-log[log.length-1]<60000){showErr('formErr','Espera un minuto antes de enviar otra solicitud.');return}
   sending=true;$('send').disabled=true;$('send').textContent='Enviando…';
-  db.collection('solicitudes').add({
+  var doc={
     nombre:nombre,telefono:tel,servicio:s.n,fecha:d,hora:hhmm(pick),notas:$('notas').value.trim(),
     estado:'nueva',creada:firebase.firestore.FieldValue.serverTimestamp()
-  }).then(function(){
+  };
+  if(fotos.length)doc.imagenes=fotos.slice();
+  db.collection('solicitudes').add(doc).then(function(){
     log.push(Date.now());try{localStorage.setItem('steffReq',JSON.stringify(log))}catch(x){}
     finish(nombre,s,d,pick);
   }).catch(function(){

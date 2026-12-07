@@ -98,6 +98,7 @@ header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:8px 0
 .c-time span{color:var(--muted);font-size:.8rem}
 .c-name{font-weight:600;font-size:1.02rem;margin:0}
 .c-meta{color:var(--muted);font-size:.88rem;margin:2px 0 0}
+.thumbs-big{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.thumbs-big img{max-width:150px;max-height:150px;border-radius:10px;display:block;object-fit:cover}
 .c-note{font-size:.86rem;margin:6px 0 0;padding:6px 10px;background:var(--soft);border-radius:8px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chip{font-size:.74rem;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--warn-bg);color:var(--warn)}
@@ -549,7 +550,8 @@ function openDayModal(day){
           (+c.precio||0)>0&&c.estado!=='cancelada'&&c.estado!=='realizada'?h('span',{class:'chip info',text:'Saldo '+money(saldo(c))}):null),
         h('div',{class:'acts'},
           h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
-          h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}))));
+          h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}),
+          btnDiseno(c))));
   })):h('div',{class:'empty'},h('p',{text:'Nadie ha agendado este día.'}));
   var names=list.filter(function(c){return c.estado!=='cancelada'}).length;
   modal(fmtLong(day),h('div',{},
@@ -582,6 +584,7 @@ function card(c,showDate){
         h('button',{class:'btn small',type:'button',onclick:function(){c.abonoOk=!c.abonoOk;commit(c.abonoOk?'Abono marcado como recibido':'Abono marcado como pendiente')},text:c.abonoOk?'Quitar abono':'Abono recibido'}),
         h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
         h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}),
+        btnDiseno(c),
         wa?h('a',{class:'btn small',href:wa,target:'_blank',rel:'noopener',text:'WhatsApp'}):null)
     )
   );
@@ -837,6 +840,20 @@ function publishDisponibilidad(){
   fb.db.collection('publico').doc('disponibilidad').set(data).catch(function(){pub.last=''});
 }
 function publicUrl(){return location.href.replace(/[#?].*$/,'').replace(/[^\/]*$/,'')+'reservar.html'}
+function verDiseno(imgs,titulo){
+  modal(titulo||'Diseño de referencia',h('div',{},
+    h('div',{class:'thumbs-big'},imgs.map(function(u){return h('a',{href:u,target:'_blank',rel:'noopener'},h('img',{src:u,alt:'Diseño de referencia'}))})),
+    h('div',{class:'form-actions',style:'margin-top:14px'},h('button',{class:'btn',type:'button',onclick:closeModal,text:'Cerrar'}))));
+}
+function btnDiseno(c){
+  if(!c.diseno||!fb||!fb.db)return null;
+  return h('button',{class:'btn small',type:'button',onclick:function(){
+    fb.db.collection('disenos').doc(c.id).get().then(function(d){
+      var im=d.exists&&d.data().imagenes;
+      im&&im.length?verDiseno(im,'Diseño · '+clientOf(c).nombre):toast('No encontré las fotos de esta cita.');
+    }).catch(function(){toast('No se pudieron cargar las fotos.')});
+  },text:'Ver diseño ('+c.diseno+')'});
+}
 function aceptarSolicitud(x){
   var name=String(x.nombre||'').trim();
   var client=state.clientes.filter(function(k){return norm(k.nombre)===norm(name)})[0];
@@ -845,6 +862,8 @@ function aceptarSolicitud(x){
   var sv=svcByName(x.servicio);
   var c={id:uid(),clienteId:client.id,servicio:sv.n,duracion:sv.d,fecha:x.fecha,hora:x.hora,precio:0,abono:ABONO,abonoOk:false,forma:'',
     notas:x.notas||'',estado:'pendiente',historial:[],creada:new Date().toISOString(),origen:'web'};
+  var imgs=(x.imagenes||[]).filter(function(u){return typeof u==='string'});
+  if(imgs.length){c.diseno=imgs.length;fb.db.collection('disenos').doc(c.id).set({imagenes:imgs}).catch(function(){toast('No se pudieron guardar las fotos del diseño.')})}
   state.citas.push(c);
   var wa=waLink(c,'confirmar');
   if(wa)window.open(wa,'_blank','noopener');
@@ -884,6 +903,7 @@ function viewSolicitudes(){
         h('p',{class:'c-name',text:x.nombre}),
         h('p',{class:'c-meta',text:fmtLong(x.fecha)+' · '+sv.n+(x.telefono?' · '+x.telefono:'')}),
         x.notas?h('p',{class:'c-note',text:x.notas}):null,
+        x.imagenes&&x.imagenes.length?h('div',{class:'thumbs-big'},x.imagenes.map(function(u){return h('a',{href:u,target:'_blank',rel:'noopener'},h('img',{src:u,alt:'Diseño de referencia'}))})):null,
         cf.length?h('div',{class:'chips'},h('span',{class:'chip cancelada',text:'Se cruza con '+cf.map(function(c){return clientOf(c).nombre}).join(', ')})):null,
         h('div',{class:'acts'},
           h('button',{class:'btn small primary',type:'button',onclick:function(){aceptarSolicitud(x)},text:'Aceptar y pedir abono'}),
