@@ -116,6 +116,7 @@ textarea{min-height:76px;resize:vertical}
       <div class="hint">Para cambiar o cancelar una cita ya agendada, escríbenos por WhatsApp.</div>
     </form>
   </section>
+  <p class="hint" id="ver" style="text-align:center;margin-top:14px"></p>
 
   <section class="card done" id="doneCard" hidden>
     <h2>¡Solicitud enviada!</h2>
@@ -211,6 +212,7 @@ function fillServices(){
   var found=list.filter(function(x){return x.n===sel.value})[0];
   if(found)cat=found.g||'Servicios';else if(gs.indexOf(cat)<0)cat=null;
   $('abonoVal').textContent=money(av.abono||20000);
+  var vv=$('ver');if(vv&&av.actualizada){var dt=new Date(av.actualizada);vv.textContent='Horarios y precios actualizados el '+dt.toLocaleDateString('es-CO',{day:'numeric',month:'short'})+', '+dt.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'})}
   var cb=$('cats');cb.replaceChildren();
   gs.forEach(function(g){
     var b=document.createElement('button');b.type='button';b.className='cat';b.dataset.g=g;b.setAttribute('role','radio');b.textContent=catName(g);

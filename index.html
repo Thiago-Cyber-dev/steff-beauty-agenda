@@ -153,6 +153,7 @@ textarea{resize:vertical;min-height:70px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:.9rem;z-index:30;max-width:90vw}
 .toast[hidden]{display:none}
 .stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+.gc-status.bad{color:var(--bad);font-weight:600}
 .gc-status{font-size:.86rem;color:var(--muted);margin:10px 0 0}
 .gc-help{font-size:.88rem;color:var(--muted);margin:0 0 12px}
 .gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:40}
@@ -952,13 +953,14 @@ function gcalPanel(){
 
 /* Solicitudes de clientas y página pública de reservas */
 function svcByName(n){return svcObj(n)||{n:n||'Otro servicio',d:60,p:0}}
-var pub={timer:null,last:''};
+var pub={timer:null,last:'',ok:'',err:''};
 function schedulePublish(){
   if(!fb.db||store.mode!=='nube')return;
   clearTimeout(pub.timer);pub.timer=setTimeout(publishDisponibilidad,2000);
 }
-function publishDisponibilidad(){
-  if(!fb.db||store.mode!=='nube')return;
+function publishDisponibilidad(force){
+  if(!fb.db||store.mode!=='nube')return Promise.resolve(false);
+  if(force===true)pub.last='';
   var t=todayStr(),occ=[];
   state.citas.forEach(function(c){
     if(c.ejemplo||c.fecha<t||!(c.estado==='pendiente'||c.estado==='confirmada'))return;
@@ -969,9 +971,15 @@ function publishDisponibilidad(){
     occ.push({f:x.fecha,d:toMin(x.hora),h:toMin(x.hora)+svcByName(x.servicio).d});
   });
   var data={ocupado:occ,servicios:svcActivos().map(function(x){var o={n:x.n,d:x.d,p:+x.p||0,g:x.g||'Otros'};if(IMGS[x.n])o.i=IMGS[x.n];if(state.config.fotos[x.n])o.fi=state.config.fotos[x.n];if(x.dd)o.dd=1;return o}),fotos:state.config.fotos,arte:+state.config.nailArt||0,horas:state.config.horarios.map(function(x){return {h:x.h,x:+x.x||0}}),contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
-  var sig=JSON.stringify(data);if(sig===pub.last)return;
+  var sig=JSON.stringify(data);if(sig===pub.last)return Promise.resolve(true);
   pub.last=sig;data.actualizada=new Date().toISOString();
-  fb.db.collection('publico').doc('disponibilidad').set(data).catch(function(){pub.last=''});
+  return Promise.resolve(fb.db.collection('publico').doc('disponibilidad').set(data)).then(function(){pub.ok=nowTxt();pub.err='';pubStatusRefresh();return true},
+    function(e){pub.last='';pub.err=(e&&e.code)||'error';pubStatusRefresh();return false});
+}
+function pubStatusRefresh(){
+  var el=document.getElementById('pubStatus');if(!el)return;
+  el.textContent=pub.err?('No se pudo publicar ('+pub.err+'). Revisa que pegaste las reglas de Firebase completas.'):(pub.ok?'Publicado a las '+pub.ok+' Recarga la página de reservas para verlo.':'Aún no se ha publicado en esta sesión.');
+  el.className='gc-status'+(pub.err?' bad':'');
 }
 function publicUrl(){return location.href.replace(/[#?].*$/,'').replace(/[^\/]*$/,'')+'reservar.html'}
 function verDiseno(imgs,titulo){
@@ -1098,6 +1106,11 @@ function viewPrecios(){
     h('h3',{text:'Logo del estudio',style:'margin:2px 0 4px'}),
     h('div',{class:'logo-row'},fotoCtl('logo','icon.svg','logo del estudio',88),
       h('p',{class:'gc-help',style:'margin:0;flex:1 1 220px',text:fb.db?'Toca el cuadro para subir tu logo (JPG o PNG; mejor con fondo transparente). Se ve en la agenda, en la página de reservas y como icono de la pestaña del navegador. Con la × vuelves al logo original.':'Para cambiar el logo entra con tu cuenta de Google: se guarda en la nube.'})),
+    h('div',{class:'acts',style:'margin:10px 0 0'},fb.db?h('button',{class:'btn primary',type:'button',onclick:function(){
+      var el=document.getElementById('pubStatus');if(el)el.textContent='Publicando…';
+      publishDisponibilidad(true).then(function(ok){toast(ok?'Publicado en la página de reservas':'No se pudo publicar')});
+    },text:'Publicar en la página de reservas ahora'}):null),
+    h('p',{class:'gc-status',id:'pubStatus',text:fb.db?(pub.ok?'Publicado a las '+pub.ok+' Recarga la página de reservas para verlo.':'Aún no se ha publicado en esta sesión.'):''}),
     h('h3',{text:'Servicios y precios',style:'margin:16px 0 4px'}),
     h('p',{class:'gc-help',text:'Edita nombres, precios y duraciones cuando cambien. Los cambios se guardan solos y se ven en la página de reservas. Las citas ya agendadas conservan su precio. "Visible" decide si la clienta puede elegir ese servicio.'}),
     h('div',{class:'row-inline'},h('div',{style:'max-width:260px'},h('label',{for:'pArt',text:'Dije o dibujo (nail art), precio c/u'}),art)),
