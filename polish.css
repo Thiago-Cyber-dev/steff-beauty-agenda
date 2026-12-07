@@ -112,3 +112,59 @@ form{counter-reset:paso;gap:16px}
 .done h2{font-size:1.8rem}
 .done dl{background:var(--soft);border-radius:18px;padding:14px 18px}
 @media (prefers-reduced-motion:reduce){.btn,.day,.slot{transition:none!important;transform:none!important}}
+
+/* ---------- Responsive ---------- */
+html{-webkit-text-size-adjust:100%}
+img{max-width:100%}
+.app,.wrap,.foot{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.gate{min-height:100dvh}
+.tabs{scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+
+@media (max-width:900px){
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tabs{width:100%}
+}
+@media (max-width:600px){
+  .app{padding-top:12px;padding-bottom:40px}
+  header.top{padding:14px 16px;gap:10px;border-radius:22px}
+  header.top .brand{flex:1 1 100%}
+  .brand svg{width:44px;height:31px}
+  .brand h1{font-size:1.45rem}
+  .brand p{font-size:.82rem}
+  header.top .save-state{margin-right:auto}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stat{padding:12px 14px 12px 16px}
+  .stat strong{font-size:1.45rem}
+  .stat span{font-size:.78rem}
+  .stat small{font-size:.74rem;display:block;line-height:1.25}
+  .tab{padding:9px 14px}
+  .panel{padding:14px;border-radius:20px}
+  .cal-head h2{font-size:1.3rem}
+  .day{border-radius:14px 14px 10px 10px}
+  .btn.small,.acts select,.seg button{min-height:38px}
+  .acts .btn.small,.acts select{flex:1 1 auto}
+  .svc-row{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:8px;gap:8px}
+  .svc-on{justify-content:flex-start}
+  .thumbs-big img{max-width:120px;max-height:120px}
+  .modal{padding:16px;border-radius:20px}
+  .overlay{padding:10px 8px}
+  .foot .btn{flex:1 1 auto;justify-content:center}
+  .toast{bottom:max(16px,env(safe-area-inset-bottom))}
+  /* reservas */
+  .wrap{padding-top:12px}
+  header:not(.top){padding:20px 18px;border-radius:24px}
+  header:not(.top) h1{font-size:1.8rem}
+  .card{padding:18px 16px;border-radius:22px}
+  .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .slot{padding:9px 2px;font-size:.84rem}
+  .cards .cd img{height:112px}
+}
+@media (max-width:360px){
+  .stats{gap:8px}
+  .stat strong{font-size:1.3rem}
+  .slot{font-size:.8rem}
+  .tab{padding:8px 12px;font-size:.9rem}
+}
+@media (min-width:1280px){
+  .app,.foot{max-width:1240px}
+}
