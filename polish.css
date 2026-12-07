@@ -289,3 +289,6 @@ header.top .theme{position:static;flex:none;order:5}
 .pk-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-radius:14px;background:var(--soft);border:1px dashed var(--accent)}
 .pk-chips .hint{flex-basis:100%}
 .pk-chip{border:0;border-radius:999px;padding:4px 10px;font:inherit;font-size:.8rem;color:var(--accent-ink,#fff);background:var(--polish,var(--accent));cursor:pointer;max-width:100%;text-align:left}
+
+.libres-prev{display:flex;justify-content:center}
+.libres-prev canvas{width:100%;max-width:420px;height:auto;border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow)}

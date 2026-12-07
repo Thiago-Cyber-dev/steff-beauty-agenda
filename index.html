@@ -217,7 +217,7 @@ textarea{resize:vertical;min-height:70px}
     <button class="btn small" id="btnGateOut" type="button" hidden>Usar otra cuenta</button>
   </div>
 </div>
-<footer class="foot"><button class="btn small" id="btnBackup" type="button">Descargar copia de seguridad</button><label class="btn small" for="fileRestore">Restaurar copia</label><input type="file" id="fileRestore" accept="application/json,.json" hidden></footer>
+<footer class="foot"><button class="btn small" id="btnBackup" type="button">Descargar copia de seguridad</button><button class="btn small" id="btnLibres" type="button">Imagen de citas libres</button><label class="btn small" for="fileRestore">Restaurar copia</label><input type="file" id="fileRestore" accept="application/json,.json" hidden></footer>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="config.js"></script>
@@ -1503,6 +1503,119 @@ function clearExamples(){
   state.clientes=state.clientes.filter(function(c){return !c.ejemplo});
   commit('Ejemplos borrados');
 }
+
+
+/* ---------- Imagen / PDF de citas libres para publicar ---------- */
+function libresDe(f,minDur){
+  var now=new Date(),hoy=ymd(now),minStart=f===hoy?now.getHours()*60+now.getMinutes()+60:(f<hoy?1e9:0);
+  var busy=state.citas.filter(function(c){return c.fecha===f&&c.estado!=='cancelada'});
+  return state.config.horarios.filter(function(o){
+    var m=toMin(o.h);if(m<minStart)return false;
+    return !busy.some(function(c){var a=toMin(c.hora),b=a+(+c.duracion||60);return m<b&&a<m+minDur});
+  });
+}
+function hCorta(hh){var m=toMin(hh),h=Math.floor(m/60),mi=m%60;return (h%12||12)+(mi?':'+pad(mi):'')+(h>=12?'pm':'am')}
+function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function drawLibres(modo,minDur){
+  var W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d');
+  var serif='Fraunces,Georgia,"Times New Roman",serif',sans='Figtree,"Segoe UI",Arial,sans-serif',ACC='#c93374',INK='#2b1522',MUT='#85626f';
+  var bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#ffe0ec');bg.addColorStop(.55,'#f6e0f7');bg.addColorStop(1,'#fff0d8');g.fillStyle=bg;g.fillRect(0,0,W,H);
+  var hoy=new Date(),t0=ymd(hoy),extra=state.config.horarios.filter(function(o){return +o.x>0})[0];
+  var titulo,sub,dias=[];
+  if(modo==='semana'){
+    titulo='Citas disponibles';sub='Próximos 7 días';
+    for(var i=0;i<7;i++)dias.push(addDays(t0,i));
+  }else{
+    var base=new Date(hoy.getFullYear(),hoy.getMonth()+(modo==='mes2'?1:0),1);
+    titulo='Citas disponibles';sub=cap(base.toLocaleDateString('es',{month:'long',year:'numeric'}));
+    var n=new Date(base.getFullYear(),base.getMonth()+1,0).getDate();
+    for(var d=1;d<=n;d++)dias.push(ymd(new Date(base.getFullYear(),base.getMonth(),d)));
+  }
+  /* encabezado */
+  var logo=document.querySelector('.logo-img');
+  g.save();rrect(g,56,52,120,120,30);g.clip();
+  try{if(logo&&logo.complete&&logo.naturalWidth)g.drawImage(logo,56,52,120,120);else{g.fillStyle=ACC;g.fillRect(56,52,120,120)}}catch(e){g.fillStyle=ACC;g.fillRect(56,52,120,120)}
+  g.restore();
+  g.fillStyle=INK;g.textBaseline='alphabetic';g.font='700 62px '+serif;g.fillText(titulo,206,112);
+  g.fillStyle=ACC;g.font='600 38px '+sans;g.fillText(sub,208,166);
+  g.fillStyle=MUT;g.font='500 26px '+sans;g.fillText('Steff Beauty Studio · Vista Hermosa, Bogotá',58,222);
+  var top=262,bottom=1190;
+  if(modo==='semana'){
+    var rh=(bottom-top)/7;
+    dias.forEach(function(f,i){
+      var y=top+i*rh,lib=libresDe(f,minDur);
+      g.fillStyle='rgba(255,255,255,.92)';rrect(g,48,y+6,W-96,rh-12,24);g.fill();
+      var dd=parseYmd(f);
+      g.fillStyle=INK;g.font='700 34px '+serif;g.fillText(cap(dd.toLocaleDateString('es',{weekday:'long'})),76,y+rh/2-6);
+      g.fillStyle=MUT;g.font='500 26px '+sans;g.fillText(dd.getDate()+' de '+dd.toLocaleDateString('es',{month:'long'}),76,y+rh/2+30);
+      if(!lib.length){g.fillStyle=MUT;g.font='italic 500 26px '+sans;g.fillText('Sin cupos',360,y+rh/2+9);return}
+      var cx=360,cy=y+rh/2-20;
+      lib.forEach(function(o,k){
+        var col=k%4,row=Math.floor(k/4),bx=cx+col*168,by=y+(rh>110?18:14)+row*54;
+        g.fillStyle=ACC;rrect(g,bx,by,156,44,22);g.fill();g.fillStyle='#fff';g.font='700 25px '+sans;g.textAlign='center';
+        g.fillText(hCorta(o.h)+(+o.x>0?' +':''),bx+78,by+31);g.textAlign='left';
+      });
+    });
+  }else{
+    var first=parseYmd(dias[0]),off=(first.getDay()+6)%7,rows=Math.ceil((off+dias.length)/7),cw=(W-96)/7,ch=Math.min(158,(bottom-top-50)/rows);
+    ['L','M','M','J','V','S','D'].forEach(function(l,i){g.fillStyle=MUT;g.font='700 24px '+sans;g.textAlign='center';g.fillText(l,48+cw*i+cw/2,top+22);g.textAlign='left'});
+    dias.forEach(function(f,i){
+      var p=off+i,col=p%7,row=Math.floor(p/7),x=48+cw*col+4,y=top+40+row*ch+4,w=cw-8,h=ch-8,pasado=f<t0,lib=pasado?[]:libresDe(f,minDur);
+      g.fillStyle=pasado?'rgba(255,255,255,.35)':'rgba(255,255,255,.95)';rrect(g,x,y,w,h,18);g.fill();
+      g.fillStyle=pasado?'#b7a0aa':INK;g.font='700 26px '+serif;g.fillText(String(parseYmd(f).getDate()),x+12,y+32);
+      if(pasado)return;
+      if(!lib.length){g.fillStyle=MUT;g.font='italic 500 19px '+sans;g.fillText('Lleno',x+12,y+62);return}
+      g.fillStyle=ACC;g.font='700 19px '+sans;
+      lib.slice(0,8).forEach(function(o,k){g.fillText(hCorta(o.h)+(+o.x>0?'+':''),x+12+(k%2)*((w-16)/2),y+60+Math.floor(k/2)*26)});
+    });
+  }
+  /* pie */
+  g.fillStyle=INK;g.font='700 30px '+sans;g.textAlign='center';
+  var tel=state.config.contactoPublico||'';
+  g.fillText('Agenda tu cita por el link de la bio'+(tel?' o escríbenos al '+tel:''),W/2,1246);
+  g.fillStyle=MUT;g.font='500 22px '+sans;
+  g.fillText((extra?'+ = hora con recargo de '+money(extra.x)+'  ·  ':'')+'Abono de '+money(ABONO)+' para confirmar',W/2,1288);
+  g.textAlign='left';
+  return cv;
+}
+function pdfDeJpeg(jpegB64,w,h){
+  var bin=atob(jpegB64),img=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)img[i]=bin.charCodeAt(i);
+  var enc=new TextEncoder(),parts=[],pos=0,offs=[];
+  function add(u){parts.push(u);pos+=u.length}
+  function txt(t){add(enc.encode(t))}
+  var pw=Math.round(w/2),ph=Math.round(h/2),content='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';
+  txt('%PDF-1.4\n');
+  offs[1]=pos;txt('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  offs[2]=pos;txt('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+  offs[3]=pos;txt('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+  offs[4]=pos;txt('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.length+' >>\nstream\n');add(img);txt('\nendstream\nendobj\n');
+  offs[5]=pos;txt('5 0 obj\n<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream\nendobj\n');
+  var xr=pos;txt('xref\n0 6\n0000000000 65535 f \n');
+  for(var k=1;k<=5;k++)txt(String(offs[k]).padStart(10,'0')+' 00000 n \n');
+  txt('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'});
+}
+function saveBlob(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},4000)}
+function openLibres(){
+  var modo='mes',dur=60,prev=h('div',{class:'libres-prev'}),cv=null;
+  var sel=h('select',{class:'fld',id:'lbMode','aria-label':'Qué mostrar'},[h('option',{value:'mes',text:'Este mes'}),h('option',{value:'mes2',text:'Mes siguiente'}),h('option',{value:'semana',text:'Próximos 7 días'})]);
+  var du=h('select',{class:'fld',id:'lbDur','aria-label':'Duración mínima'},[[60,'Servicio de 1 hora'],[90,'Servicio de 1 h 30'],[120,'Servicio de 2 horas'],[180,'Servicio de 3 horas']].map(function(o){return h('option',{value:String(o[0]),text:o[1]})}));
+  function draw(){modo=sel.value;dur=+du.value;cv=drawLibres(modo,dur);cv.setAttribute('aria-label','Vista previa de las citas libres');prev.replaceChildren(cv)}
+  sel.addEventListener('change',draw);du.addEventListener('change',draw);
+  function fname(ext){return 'citas-libres-'+(modo==='semana'?todayStr():ymd(new Date(new Date().getFullYear(),new Date().getMonth()+(modo==='mes2'?1:0),1)).slice(0,7))+'.'+ext}
+  var png=h('button',{class:'btn primary',type:'button',text:'Descargar imagen (PNG)',onclick:function(){
+    try{cv.toBlob(function(b){if(b){saveBlob(b,fname('png'));toast('Imagen descargada')}else toast('No se pudo crear la imagen')},'image/png')}catch(e){toast('No se pudo crear la imagen')}
+  }});
+  var pdf=h('button',{class:'btn',type:'button',text:'Descargar PDF',onclick:function(){
+    try{var d=cv.toDataURL('image/jpeg',.92).split(',')[1];saveBlob(pdfDeJpeg(d,cv.width,cv.height),fname('pdf'));toast('PDF descargado')}catch(e){toast('No se pudo crear el PDF')}
+  }});
+  modal('Citas libres para publicar',h('div',{class:'stack'},
+    h('p',{class:'gc-help',text:'Crea una imagen con el calendario y las horas que aún están libres, lista para publicar. Se calcula con las citas que tienes agendadas y tus horarios de trabajo.'}),
+    h('div',{class:'row-inline'},h('div',{},h('label',{for:'lbMode',text:'Qué mostrar'}),sel),h('div',{},h('label',{for:'lbDur',text:'Para un servicio de'}),du)),
+    prev,h('div',{class:'form-actions'},png,pdf)));
+  draw();
+}
+document.getElementById('btnLibres').addEventListener('click',openLibres);
 
 document.getElementById('btnBackup').addEventListener('click',function(){
   try{
