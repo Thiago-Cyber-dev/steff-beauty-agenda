@@ -276,3 +276,16 @@ header:not(.top){padding-top:52px}
 
 header.top .theme{position:static;flex:none;order:5}
 @media (max-width:600px){header.top .theme{order:0;flex:1 1 100%;justify-content:center}}
+
+/* ---- Selector de servicios en la agenda (igual al de las clientas) ---- */
+.pick{display:flex;flex-direction:column;gap:8px}
+.pick .cats{margin:0}
+.pick .cat{padding:8px 14px;font-size:.88rem}
+.pk-list{display:grid;gap:6px;max-height:260px;overflow:auto;padding:2px}
+.pk-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;text-align:left;padding:9px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;min-width:0}
+.pk-row strong{flex:1 1 150px;min-width:0;overflow-wrap:anywhere;font-weight:600;font-size:.92rem}
+.pk-row em{font-style:normal;color:var(--muted);font-size:.82rem;white-space:nowrap}
+.pk-row[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 3px rgba(201,51,116,.18)}
+.pk-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-radius:14px;background:var(--soft);border:1px dashed var(--accent)}
+.pk-chips .hint{flex-basis:100%}
+.pk-chip{border:0;border-radius:999px;padding:4px 10px;font:inherit;font-size:.8rem;color:var(--accent-ink,#fff);background:var(--polish,var(--accent));cursor:pointer;max-width:100%;text-align:left}

@@ -225,6 +225,7 @@ textarea{resize:vertical;min-height:70px}
 (function(){
 'use strict';
 var GRUPOS=['Uñas','Pestañas','Maquillaje','Otros'];
+var GT={'Uñas':'Uñas','Pestañas':'Pestañas','Maquillaje':'Maquillaje','Otros':'Cejas y otros'};
 var NAIL_ART_DEFAULT=5000;
 /* Lista inicial de servicios. Se puede editar en la pestaña Precios (g=grupo, p=precio, d=minutos, u=elige forma de uña). */
 function defaultServices(){
@@ -1023,7 +1024,7 @@ function aceptarSolicitud(x){
   var em=/^Además: ([^.]+)\.\s*/.exec(nts),extras=[];
   if(em){nts=nts.slice(em[0].length);extras=em[1].split(' | ').map(svcByName).filter(Boolean)}
   var todos=[sv].concat(extras),dur=todos.reduce(function(a,v){return a+(+v.d||0)},0),tot=todos.reduce(function(a,v){return a+(+v.p||0)},0);
-  var c={id:uid(),clienteId:client.id,servicio:todos.map(function(v){return v.n}).join(' + '),duracion:dur,fecha:x.fecha,hora:x.hora,precio:tot+recargo(x.hora),abono:ABONO,abonoOk:false,forma:forma,
+  var c={id:uid(),clienteId:client.id,servicio:todos.map(function(v){return v.n}).join(' + '),servicios:todos.map(function(v){return v.n}),duracion:dur,fecha:x.fecha,hora:x.hora,precio:tot+recargo(x.hora),abono:ABONO,abonoOk:false,forma:forma,
     notas:nts,estado:'pendiente',historial:[],creada:new Date().toISOString(),origen:'web'};
   var imgs=(x.imagenes||[]).filter(function(u){return typeof u==='string'});
   if(imgs.length){c.diseno=imgs.length;fb.db.collection('disenos').doc(c.id).set({imagenes:imgs}).catch(function(){toast('No se pudieron guardar las fotos del diseño.')})}
@@ -1123,7 +1124,6 @@ function viewPrecios(){
     if(!rst.classList.contains('armed')){rst.classList.add('armed');rst.textContent='Confirmar: volver a la lista original';return}
     state.config.servicios=defaultServices();state.config.nailArt=NAIL_ART_DEFAULT;changed();render();toast('Lista original restaurada');
   },text:'Restaurar lista original'});
-  var GT={'Uñas':'Uñas','Pestañas':'Pestañas','Maquillaje':'Maquillaje','Otros':'Cejas y otros'};
   var grupos=GRUPOS.map(function(g){
     var idx=[];list.forEach(function(x,i){if((GRUPOS.indexOf(x.g)<0?'Otros':x.g)===g)idx.push(i)});
     return idx.length?h('div',{class:'svc-group'},h('h3',{text:GT[g]+' ('+idx.length+')'}),h('div',{class:'svc-list'},idx.map(function(i){return rows[i]}))):null;
@@ -1145,6 +1145,17 @@ function viewPrecios(){
     sec('Horarios de trabajo','Son las horas de inicio que ve la clienta. El recargo se suma al precio (por ejemplo 7 a. m. y 7 p. m.). Una hora solo se ofrece si el servicio cabe antes de la siguiente cita.',
       h('div',{class:'hr-list'},hrRows),
       h('div',{class:'acts',style:'margin-top:10px'},addHr)),
+    sec('Borrar todas las citas','Sirve para empezar de cero, por ejemplo para volver a agendar a mano las citas que ya tenías. Se descarga una copia de seguridad antes de borrar. Tus clientas y tus precios no se tocan.',
+      (function(){
+        var n=state.citas.length,inp=h('input',{type:'text',id:'wipeIn',placeholder:'Escribe BORRAR',autocomplete:'off','aria-label':'Escribe BORRAR para confirmar'}),
+        btn=h('button',{class:'btn danger',type:'button',disabled:true,text:'Borrar '+n+' cita'+(n===1?'':'s'),onclick:function(){
+          document.getElementById('btnBackup').click();
+          state.citas.forEach(function(c){if(c.gcalId)state.config.gcalTrash.push(c.gcalId)});
+          state.citas=[];ui.sel=todayStr();commit('Citas borradas. Ya puedes agendar las nuevas.');
+        }});
+        inp.addEventListener('input',function(){btn.disabled=!(n>0&&inp.value.trim().toUpperCase()==='BORRAR')});
+        return h('div',{class:'row-inline'},h('div',{style:'max-width:260px'},inp),btn);
+      })()),
     sec('Fotos de la página',fb.db?'Toca una foto para cambiarla. Con la × vuelves a la original.':'Para cambiar fotos entra con tu cuenta de Google: se guardan en la nube.',
       h('div',{class:'foto-grid'},FOTOS_ESP.map(function(f){return h('div',{class:'foto-item'},fotoCtl(f[0],f[2],f[1],72),h('span',{text:f[1]}))}))));
 }
@@ -1236,30 +1247,33 @@ function timeOptions(sel){
   return o;
 }
 function durOptions(){
-  var o=[];for(var m=15;m<=240;m+=15)o.push(h('option',{value:String(m),text:m+' min'}));return o;
+  var o=[];for(var m=15;m<=480;m+=15)o.push(h('option',{value:String(m),text:m+' min'}));return o;
 }
 
 function openCitaForm(cita,preset){
   var isNew=!cita,c=cita||{},p=preset||{};
   var cl=cita?clientOf(cita):(p.clienteId?state.clientes.filter(function(x){return x.id===p.clienteId})[0]:null)||{nombre:'',telefono:''};
-  var svc=c.servicio||(svcActivos()[0]||SV()[0]).n;
+  var picked=c.servicios&&c.servicios.length?c.servicios.slice():(c.servicio?[c.servicio]:[]),pcat=((svcObj(picked[0])||{}).g)||'Uñas';
   var dl=h('datalist',{id:'fClientesList'},state.clientes.map(function(x){return h('option',{value:x.nombre})}));
   var fName=h('input',{type:'text',id:'fName',list:'fClientesList',autocomplete:'off',required:true,value:cl.nombre,placeholder:'Nombre de la persona'});
   var fPhone=h('input',{type:'tel',id:'fPhone',value:cl.telefono||'',placeholder:'Ej. 300 123 4567'});
-  var fSvc=h('select',{class:'fld',id:'fSvc',value:svc},svcActivos().concat(c.servicio&&!svcActivos().some(function(x){return x.n===c.servicio})?[svcByName(c.servicio)]:[]).map(function(s){return h('option',{value:s.n,text:s.n+(s.p?' · '+money(s.p):'')+' ('+s.d+' min)'})}));
-  var fDur=h('select',{class:'fld',id:'fDur',value:String(c.duracion||(svcObj(svc)||{d:60}).d)},durOptions());
+  var pickBox=h('div',{class:'pick',id:'fSvc'});
+  function totals(){var l=picked.map(svcByName);return {d:l.reduce(function(a,v){return a+(+v.d||0)},0),p:l.reduce(function(a,v){return a+(+v.p||0)},0),u:l.some(function(v){return v.u})}}
+  var fDur=h('select',{class:'fld',id:'fDur',value:String(c.duracion||totals().d||60)},durOptions());
+  function setDur(m){if(!m)return;var v=String(m);if(![].some.call(fDur.options,function(o){return o.value===v}))fDur.append(h('option',{value:v,text:v+' min'}));fDur.value=v}
+  setDur(c.duracion);
   var fDate=h('input',{type:'date',id:'fDate',required:true,value:c.fecha||p.fecha||ui.sel});
   var fTime=h('select',{class:'fld',id:'fTime',value:c.hora||'10:00'},timeOptions(c.hora));
   var fForma=h('select',{class:'fld',id:'fForma',value:c.forma||''},[h('option',{value:'',text:'Sin definir'})].concat((c.forma&&FORMAS.indexOf(c.forma)<0?FORMAS.concat([c.forma]):FORMAS).map(function(x){return h('option',{value:x,text:x})})));
   var formaBox=field('Forma de uña','fForma',fForma,'full');
-  function toggleForma(){var sv=svcObj(fSvc.value);formaBox.style.display=(sv&&sv.u)?'':'none'}
+  function toggleForma(){formaBox.style.display=totals().u?'':'none'}
   var fAbono=h('input',{type:'number',id:'fAbono',min:'0',step:'any',value:String(c.abono===undefined?ABONO:c.abono)});
   var fAbonoOk=h('select',{class:'fld',id:'fAbonoOk',value:c.abonoOk?'1':'0'},[h('option',{value:'0',text:'No recibido'}),h('option',{value:'1',text:'Recibido'})]);
   var fPrice=h('input',{type:'number',id:'fPrice',min:'0',step:'any',value:c.precio||'',placeholder:'Ej. 120000'});
   var fArt=h('input',{type:'number',id:'fArt',min:'0',step:'1',value:String(c.arte||0)});
   var lastAuto=null;
   function autoPrice(){
-    var s=svcObj(fSvc.value),v=((s&&+s.p)||0)+(+fArt.value||0)*(+state.config.nailArt||0)+recargo(fTime.value);
+    var v=totals().p+(+fArt.value||0)*(+state.config.nailArt||0)+recargo(fTime.value);
     if(fPrice.value===''||+fPrice.value===lastAuto){fPrice.value=v>0?String(v):'';}
     lastAuto=v>0?v:null;
   }
@@ -1279,9 +1293,26 @@ function openCitaForm(cita,preset){
       info.append(h('div',{class:'ok-box',text:'Horario libre. Termina a las '+fmt12(end)}));
     }
   }
-  fSvc.addEventListener('change',function(){
-    var s=svcObj(fSvc.value);if(s)fDur.value=String(s.d);toggleForma();autoPrice();refreshConflict();
-  });
+  function onPick(){setDur(totals().d);toggleForma();autoPrice();refreshConflict();drawPick()}
+  function drawPick(){
+    var act=svcActivos(),gs=[];
+    act.forEach(function(x){var g=GRUPOS.indexOf(x.g)<0?'Otros':x.g;if(gs.indexOf(g)<0)gs.push(g)});
+    picked.forEach(function(n){var g=(svcObj(n)||{}).g;if(g&&gs.indexOf(g)<0)gs.push(g)});
+    if(gs.indexOf(pcat)<0)pcat=gs[0];
+    var cats=h('div',{class:'cats',role:'radiogroup','aria-label':'Categoría'},gs.map(function(g){
+      return h('button',{type:'button',class:'cat','aria-checked':String(g===pcat),role:'radio',text:GT[g]||g,onclick:function(){pcat=g;drawPick()}})}));
+    var items=act.filter(function(x){return (GRUPOS.indexOf(x.g)<0?'Otros':x.g)===pcat});
+    var list=h('div',{class:'pk-list'},items.map(function(x){
+      var on=picked.indexOf(x.n)>=0;
+      return h('button',{type:'button',class:'pk-row','aria-pressed':String(on),onclick:function(){
+        var i=picked.indexOf(x.n);if(i>=0)picked.splice(i,1);else picked.push(x.n);onPick()}},
+        h('strong',{text:x.n}),h('em',{text:(x.p?(x.dd?'Desde ':'')+money(x.p)+' · ':'')+x.d+' min'}))}));
+    var chips=picked.length?h('div',{class:'pk-chips'},h('strong',{text:picked.length>1?'Elegidos ('+picked.length+')':'Elegido'}),picked.map(function(n){
+      return h('button',{type:'button',class:'pk-chip','aria-label':'Quitar '+n,text:n+' ×',onclick:function(){picked.splice(picked.indexOf(n),1);onPick()}})}),
+      h('span',{class:'hint',text:'Puedes elegir varios servicios para el mismo día: el abono se cobra una sola vez.'})):h('div',{class:'hint',text:'Elige uno o varios servicios.'});
+    pickBox.replaceChildren(cats,chips,list);
+  }
+  drawPick();
   fArt.addEventListener('change',autoPrice);
   fTime.addEventListener('change',autoPrice);
   if(isNew&&!c.precio)autoPrice();
@@ -1306,7 +1337,8 @@ function openCitaForm(cita,preset){
     var client=state.clientes.filter(function(x){return norm(x.nombre)===norm(name)})[0];
     if(!client){client={id:uid(),nombre:name,telefono:'',notas:''};state.clientes.push(client)}
     if(fPhone.value.trim())client.telefono=fPhone.value.trim();
-    var data={clienteId:client.id,servicio:fSvc.value,duracion:+fDur.value,fecha:fDate.value,hora:fTime.value,
+    if(!picked.length){err.hidden=false;err.textContent='Elige al menos un servicio.';return}
+    var data={clienteId:client.id,servicio:picked.join(' + '),servicios:picked.slice(),duracion:+fDur.value,fecha:fDate.value,hora:fTime.value,
       abono:fAbono.value===''?ABONO:+fAbono.value,abonoOk:fAbonoOk.value==='1',forma:fForma.value,precio:fPrice.value===''?0:+fPrice.value,arte:+fArt.value||0,notas:fNotes.value.trim(),estado:fState.value};
     if(isNew){
       data.id=uid();data.historial=[];data.creada=new Date().toISOString();
@@ -1324,7 +1356,7 @@ function openCitaForm(cita,preset){
     dl,
     field('Nombre','fName',fName,'full'),
     field('Teléfono / WhatsApp','fPhone',fPhone,'full'),
-    field('Servicio','fSvc',fSvc,'full'),
+    h('div',{class:'full'},h('label',{text:'Servicio'}),pickBox),
     field('Fecha','fDate',fDate),
     field('Hora','fTime',fTime),
     field('Duración','fDur',fDur),
