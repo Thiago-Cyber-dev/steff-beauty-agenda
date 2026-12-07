@@ -597,14 +597,15 @@ function renderStats(){
   var mes=t.slice(0,7);
   var porCobrar=state.citas.filter(function(c){return (c.estado==='pendiente'||c.estado==='confirmada')&&c.fecha>=t}).reduce(function(a,c){return a+saldo(c)},0);
   var abPend=state.citas.filter(function(c){return (c.estado==='pendiente'||c.estado==='confirmada')&&c.fecha>=t&&!c.abonoOk});
-  var ing=state.citas.filter(function(c){return c.estado==='realizada'&&c.fecha.slice(0,7)===mes}).reduce(function(a,c){return a+(+c.precio||0)},0);
+  var ing=state.citas.filter(function(c){return c.estado==='realizada'&&c.fecha.slice(0,7)===mes}).reduce(function(a,c){return a+ingreso(c)},0);
+  var nReal=state.citas.filter(function(c){return c.estado==='realizada'&&c.fecha.slice(0,7)===mes}).length;
   var box=document.getElementById('stats');box.replaceChildren(
     stat('Citas hoy',hoy.length,sig?'Próxima: '+fmt12(toMin(sig.hora)):'Sin citas pendientes hoy'),
     stat('Próximos 7 días',sem,'citas agendadas'),
     stat('Por confirmar',porConf,'pendientes desde hoy'),
     stat('Saldos por cobrar',money(porCobrar),'de citas que vienen'),
     stat('Abonos pendientes',abPend.length,money(abPend.reduce(function(a,c){return a+abonoMonto(c)},0))+' por recibir'),
-    stat('Ingresos del mes',money(ing),'citas realizadas')
+    stat('Ingresos del mes',money(ing),nReal+(nReal===1?' cita realizada':' citas realizadas'))
   );
 }
 function stat(l,v,s){return h('div',{class:'stat'},h('span',{text:l}),h('strong',{text:String(v)}),h('small',{text:s}))}
@@ -703,7 +704,8 @@ function openDayModal(day){
           h('span',{class:'chip '+(c.abonoOk?'confirmada':''),text:c.abonoOk?'Abono recibido':'Abono pendiente'}),
           (+c.precio||0)>0&&c.estado!=='cancelada'&&c.estado!=='realizada'?h('span',{class:'chip info',text:'Saldo '+money(saldo(c))}):null),
         h('div',{class:'acts'},
-          (!c.abonoOk&&(c.estado==='pendiente'||c.estado==='confirmada'))?h('button',{class:'btn small danger',type:'button',onclick:function(){setEstado(c.id,'cancelada')},text:'Cancelar: sin abono'}):null,
+          btnRealizada(c),
+        (!c.abonoOk&&(c.estado==='pendiente'||c.estado==='confirmada'))?h('button',{class:'btn small danger',type:'button',onclick:function(){setEstado(c.id,'cancelada')},text:'Cancelar: sin abono'}):null,
         h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
           h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}),
           btnDiseno(c))));
@@ -724,6 +726,7 @@ function card(c,showDate){
   if(+c.precio)chips.push(h('span',{class:'chip info',text:'Total '+money(c.precio)}));
   chips.push(h('span',{class:'chip '+(c.abonoOk?'confirmada':''),text:c.abonoOk?'Abono recibido '+money(abonoMonto(c)):'Abono pendiente · '+money(abonoMonto(c))}));
   if((+c.precio||0)>0&&c.estado!=='cancelada'&&c.estado!=='realizada')chips.push(h('span',{class:'chip info',text:'Saldo '+money(saldo(c))}));
+  if(c.estado==='realizada')chips.push(h('span',{class:'chip confirmada',text:'Cobrado '+money(ingreso(c))}));
   var sel=h('select',{'aria-label':'Estado de la cita de '+cl.nombre,onchange:function(e){setEstado(c.id,e.target.value)},value:c.estado},
     ESTADOS.map(function(e){return h('option',{value:e[0],text:e[1]})}));
   var last=c.historial&&c.historial.length?c.historial[c.historial.length-1]:null;
@@ -737,6 +740,7 @@ function card(c,showDate){
       h('div',{class:'chips'},chips),
       h('div',{class:'acts'},sel,
         h('button',{class:'btn small',type:'button',onclick:function(){c.abonoOk=!c.abonoOk;commit(c.abonoOk?'Abono marcado como recibido':'Abono marcado como pendiente')},text:c.abonoOk?'Quitar abono':'Abono recibido'}),
+        btnRealizada(c),
         (!c.abonoOk&&(c.estado==='pendiente'||c.estado==='confirmada'))?h('button',{class:'btn small danger',type:'button',onclick:function(){setEstado(c.id,'cancelada')},text:'Cancelar: sin abono'}):null,
         h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
         h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}),
@@ -745,9 +749,32 @@ function card(c,showDate){
     )
   );
 }
+function ingreso(c){return c.cobrado!==undefined&&c.cobrado!==''?(+c.cobrado||0):(+c.precio||0)}
+function btnRealizada(c){
+  if(c.estado==='cancelada')return null;
+  if(c.estado==='realizada')return h('button',{class:'btn small',type:'button',onclick:function(){c.estado='confirmada';delete c.cobrado;commit('Cita devuelta a confirmada. Ya no suma a tus ingresos.')},text:'Deshacer realizada'});
+  return h('button',{class:'btn small primary',type:'button',onclick:function(){openCobro(c)},text:'Realizada y pagada'});
+}
+function openCobro(c){
+  var cl=clientOf(c),fVal=h('input',{type:'number',id:'cbVal',min:'0',step:'any',value:String(+c.precio||''),placeholder:'Ej. 120000'});
+  var form=h('form',{class:'form',onsubmit:function(e){
+    e.preventDefault();
+    var v=+fVal.value;if(!(v>=0)||fVal.value===''){fVal.focus();return}
+    c.estado='realizada';c.cobrado=v;c.abonoOk=true;
+    closeModal();commit('Cita realizada: '+money(v)+' sumados a tus ingresos del mes.');
+  }},
+    h('p',{class:'full',style:'margin:0;color:var(--muted)',text:cl.nombre+' · '+c.servicio+' · '+fmtShort(c.fecha)}),
+    field('Valor total cobrado','cbVal',fVal,'full','Cuenta lo que pagó en total, incluido el abono. Se suma a los ingresos de '+cap(parseYmd(c.fecha).toLocaleDateString('es',{month:'long'}))+'.'),
+    h('div',{class:'form-actions'},
+      h('button',{class:'btn',type:'button',onclick:closeModal,text:'Cancelar'}),
+      h('button',{class:'btn primary',type:'submit',text:'Marcar como realizada'})));
+  modal('Cita realizada',form);setTimeout(function(){fVal.focus();fVal.select()},50);
+}
 function setEstado(id,est){
   var c=state.citas.filter(function(x){return x.id===id})[0];if(!c)return;
+  if(est==='realizada'&&c.estado!=='realizada'){render();openCobro(c);return}
   c.estado=est;
+  if(est!=='realizada')delete c.cobrado;
   if(est==='cancelada'&&!c.abonoOk)openWA(clientOf(c).telefono,msgCancel(clientOf(c).nombre,c.servicio,c.fecha,c.hora,abonoMonto(c)));
   commit('Estado: '+est);
 }
