@@ -415,7 +415,7 @@ function abonoTxt(c){return c.abonoOk?'Abono de '+money(abonoMonto(c))+' recibid
 function msgFor(c,tipo){
   var cl=clientOf(c),n=cl.nombre.split(' ')[0];
   if(tipo==='min30')return 'Hola '+n+' 🎀, tu cita en Steff Beauty Studio es en 30 minutos (a las '+fmt12(toMin(c.hora))+'). Te esperamos en Vista Hermosa, studio privado.';
-  return 'Hola '+n+', te escribimos de Steff Beauty Studio 🎀. Te recordamos tu cita de mañana, '+fmtLong(c.fecha).toLowerCase()+', a las '+fmt12(toMin(c.hora))+' en Vista Hermosa (studio privado). '+abonoTxt(c)+(c.abonoOk&&(+c.precio||0)>0?' El saldo para pagar el día de la cita es '+money(saldo(c))+'.':'')+' ¿Nos confirmas, por favor?';
+  return 'Hola '+n+', te escribimos de Steff Beauty Studio 🎀. Te recordamos tu cita de mañana, '+fmtLong(c.fecha).toLowerCase()+', a las '+fmt12(toMin(c.hora))+' en Vista Hermosa (studio privado). '+abonoTxt(c)+' ¿Nos confirmas, por favor?';
 }
 function waLink(c,tipo){
   var cl=clientOf(c),digits=digitsOf(cl.telefono);
