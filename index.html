@@ -1043,7 +1043,16 @@ function aceptarSolicitud(x){
 }
 function rechazarSolicitud(x){
   openWA(x.telefono,msgCancel(x.nombre,x.servicio,x.fecha,x.hora,ABONO));
-  fb.db.collection('solicitudes').doc(x.id).delete().then(function(){toast('Solicitud rechazada')}).catch(function(){toast('No se pudo borrar la solicitud.')});
+  /* queda en Eliminadas como "Rechazada", por si quieres verla o devolverla */
+  var nts=String(x.notas||''),fm=/^Forma de uña: ([^.]+)\.\s*/.exec(nts),forma=fm?fm[1].trim():'';if(fm)nts=nts.slice(fm[0].length);
+  var em=/^Además: ([^.]+)\.\s*/.exec(nts),nombres=[x.servicio];if(em){nts=nts.slice(em[0].length);nombres=nombres.concat(em[1].split(' | '))}
+  var svs=nombres.map(svcByName),cid=uid();
+  state.papelera.unshift({id:uid(),cita:{id:uid(),clienteId:cid,servicio:svs.map(function(v){return v.n}).join(' + '),servicios:svs.map(function(v){return v.n}),duracion:svs.reduce(function(a,v){return a+(+v.d||0)},0),fecha:x.fecha,hora:x.hora,
+    precio:svs.reduce(function(a,v){return a+(+v.p||0)},0)+recargo(x.hora),abono:ABONO,abonoOk:false,forma:forma,notas:nts,estado:'pendiente',historial:[],creada:new Date().toISOString(),origen:'web'},
+    cliente:{id:cid,nombre:String(x.nombre||'').trim(),telefono:x.telefono||'',notas:''},borrada:new Date().toISOString(),motivo:'Rechazada'});
+  if(state.papelera.length>800)state.papelera.length=800;
+  save();render();
+  fb.db.collection('solicitudes').doc(x.id).delete().then(function(){toast('Solicitud rechazada. Está en la pestaña Eliminadas.')}).catch(function(){toast('No se pudo borrar la solicitud.')});
 }
 function viewSolicitudes(){
   var url=publicUrl();
