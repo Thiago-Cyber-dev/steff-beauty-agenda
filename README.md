@@ -26,7 +26,7 @@ Solo las cuentas de Google de esa lista podrán ver o guardar citas. Cualquier o
 
 ## 3. Avisos con Google Calendar
 
-La agenda crea los eventos en el Google Calendar de quien tenga la sesión abierta, con aviso 1 día antes y 1 hora antes de cada cita, y un evento al día anterior con todas las citas de mañana.
+La agenda crea los eventos en el Google Calendar de quien tenga la sesión abierta, con aviso 1 día antes y 30 minutos antes de cada cita (el evento trae enlaces para enviar cada recordatorio por WhatsApp con un toque), y un evento al día anterior con todas las citas de mañana.
 
 1. En <https://console.cloud.google.com> (el mismo proyecto de Firebase) → **APIs y servicios → Biblioteca →** activa **Google Calendar API**.
 2. **APIs y servicios → Pantalla de consentimiento de OAuth →** agrega el permiso `.../auth/calendar.events`. Si la app está en modo **Pruebas**, agrega a Stefany en **Usuarios de prueba**.
