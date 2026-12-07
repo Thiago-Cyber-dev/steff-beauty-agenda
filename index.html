@@ -553,6 +553,15 @@ function msgFor(c,tipo){
   if(tipo==='min30')return 'Hola '+n+' 🎀, tu cita en Steff Beauty Studio es en 30 minutos (a las '+fmt12(toMin(c.hora))+'). Te esperamos en Vista Hermosa, studio privado.';
   return 'Hola '+n+', te escribimos de Steff Beauty Studio 🎀. Te recordamos tu cita de mañana, '+fmtLong(c.fecha).toLowerCase()+', a las '+fmt12(toMin(c.hora))+' en Vista Hermosa (studio privado). '+abonoTxt(c)+' ¿Nos confirmas, por favor?';
 }
+function msgCancel(nombre,servicio,fecha,hora,abono){
+  var n=String(nombre||'').trim().split(' ')[0]||'';
+  return 'Hola '+n+', te escribimos de Steff Beauty Studio 🎀. Como no recibimos el abono de '+money(abono)+', tuvimos que liberar tu cita de '+servicio+' del '+fmtLong(fecha).toLowerCase()+' a las '+fmt12(toMin(hora)).replace(/\.$/,'')+'. Si aún la quieres, puedes pedir otra aquí: '+publicUrl()+' ¡Con gusto te atendemos!';
+}
+function openWA(tel,text){
+  var d=digitsOf(tel);
+  if(d.length<8){toast('No hay un WhatsApp válido para avisarle a la clienta.');return false}
+  window.open('https://wa.me/'+d+'?text='+encodeURIComponent(text),'_blank','noopener');return true;
+}
 function waLink(c,tipo){
   var cl=clientOf(c),digits=digitsOf(cl.telefono);
   if(digits.length<8)return null;
@@ -676,7 +685,8 @@ function openDayModal(day){
           h('span',{class:'chip '+(c.abonoOk?'confirmada':''),text:c.abonoOk?'Abono recibido':'Abono pendiente'}),
           (+c.precio||0)>0&&c.estado!=='cancelada'&&c.estado!=='realizada'?h('span',{class:'chip info',text:'Saldo '+money(saldo(c))}):null),
         h('div',{class:'acts'},
-          h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
+          (!c.abonoOk&&(c.estado==='pendiente'||c.estado==='confirmada'))?h('button',{class:'btn small danger',type:'button',onclick:function(){setEstado(c.id,'cancelada')},text:'Cancelar: sin abono'}):null,
+        h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
           h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}),
           btnDiseno(c))));
   })):h('div',{class:'empty'},h('p',{text:'Nadie ha agendado este día.'}));
@@ -709,6 +719,7 @@ function card(c,showDate){
       h('div',{class:'chips'},chips),
       h('div',{class:'acts'},sel,
         h('button',{class:'btn small',type:'button',onclick:function(){c.abonoOk=!c.abonoOk;commit(c.abonoOk?'Abono marcado como recibido':'Abono marcado como pendiente')},text:c.abonoOk?'Quitar abono':'Abono recibido'}),
+        (!c.abonoOk&&(c.estado==='pendiente'||c.estado==='confirmada'))?h('button',{class:'btn small danger',type:'button',onclick:function(){setEstado(c.id,'cancelada')},text:'Cancelar: sin abono'}):null,
         h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
         h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}),
         btnDiseno(c),
@@ -718,7 +729,9 @@ function card(c,showDate){
 }
 function setEstado(id,est){
   var c=state.citas.filter(function(x){return x.id===id})[0];if(!c)return;
-  c.estado=est;commit('Estado: '+est);
+  c.estado=est;
+  if(est==='cancelada'&&!c.abonoOk)openWA(clientOf(c).telefono,msgCancel(clientOf(c).nombre,c.servicio,c.fecha,c.hora,abonoMonto(c)));
+  commit('Estado: '+est);
 }
 
 
@@ -1020,6 +1033,7 @@ function aceptarSolicitud(x){
   commit('Cita agendada. Falta el abono.');
 }
 function rechazarSolicitud(x){
+  openWA(x.telefono,msgCancel(x.nombre,x.servicio,x.fecha,x.hora,ABONO));
   fb.db.collection('solicitudes').doc(x.id).delete().then(function(){toast('Solicitud rechazada')}).catch(function(){toast('No se pudo borrar la solicitud.')});
 }
 function viewSolicitudes(){
@@ -1043,7 +1057,7 @@ function viewSolicitudes(){
     var rej=h('button',{class:'btn small danger',type:'button',onclick:function(){
       if(!armed){armed=true;rej.classList.add('armed');rej.textContent='Confirmar rechazo';return}
       rechazarSolicitud(x);
-    },text:'Rechazar'});
+    },text:'Rechazar y avisar'});
     var digits=digitsOf(x.telefono);
     return h('article',{class:'cita st-pendiente'},
       h('div',{class:'c-time'},h('strong',{text:fmt12(toMin(x.hora))}),h('span',{text:sv.d+' min'})),
