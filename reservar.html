@@ -82,7 +82,10 @@ textarea{min-height:76px;resize:vertical}
       <div><label for="tel">Tu WhatsApp</label><input type="tel" id="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 300 123 4567" required>
         <div class="hint">Por aquí te confirmamos la cita.</div></div>
       <h2 class="step">Tu servicio</h2>
-      <div><label for="svc">Servicio</label><select id="svc"></select><div class="hint" id="arteNote"></div>
+      <div><span class="lbl" id="catLbl">¿Qué te quieres hacer?</span>
+        <div class="cats" id="cats" role="radiogroup" aria-labelledby="catLbl"></div>
+        <select id="svc" aria-label="Servicio" hidden></select>
+        <div class="hint" id="arteNote"></div>
         <div class="cards" id="cards" hidden></div></div>
       <h2 class="step">Día y hora</h2>
       <div><label for="fecha">Día</label><input type="date" id="fecha" required></div>
@@ -147,29 +150,45 @@ function init(){
     },function(){showErr('loadErr','No se pudieron cargar los horarios. Revisa tu conexión y recarga la página.')});
   }).catch(function(){showErr('loadErr','No se pudo cargar la página de reservas. Revisa tu conexión y recarga.')});
 }
+var cat=null;
+function catName(g){return g==='Otros'?'Cejas y otros':g}
 function fillServices(){
   var sel=$('svc'),cur=sel.value;sel.replaceChildren();
-  var groups={},order=[];
-  (av.servicios||[]).forEach(function(s){var g=s.g||'Servicios';if(!groups[g]){groups[g]=document.createElement('optgroup');groups[g].label=g;order.push(g)}
-    var o=document.createElement('option');o.value=s.n;o.textContent=s.n+(s.p?' · '+money(s.p):'')+' ('+s.d+' min)';groups[g].append(o)});
-  order.forEach(function(g){sel.append(groups[g])});
-  if(cur)sel.value=cur;
+  var list=av.servicios||[],gs=[];
+  list.forEach(function(x){var g=x.g||'Servicios';if(gs.indexOf(g)<0)gs.push(g)});
+  var ph=document.createElement('option');ph.value='';ph.textContent='Elige un servicio';sel.append(ph);
+  list.forEach(function(x){var o=document.createElement('option');o.value=x.n;o.textContent=x.n;sel.append(o)});
+  if(cur&&list.some(function(x){return x.n===cur}))sel.value=cur;
+  var found=list.filter(function(x){return x.n===sel.value})[0];
+  if(found)cat=found.g||'Servicios';else if(gs.indexOf(cat)<0)cat=null;
   $('abonoVal').textContent=money(av.abono||20000);
-  var cb=$('cards');cb.replaceChildren();
-  var withImg=(av.servicios||[]).filter(function(s){return s.i&&/^img\/[\w\/.-]+$/.test(s.i)});
-  cb.hidden=!withImg.length;
-  if(withImg.length){
-    var t=document.createElement('p');t.className='cards-t';t.textContent='Diseños de pestañas: toca uno para elegirlo';cb.append(t);
-    withImg.forEach(function(s){
-      var b=document.createElement('button');b.type='button';b.className='cd';b.dataset.n=s.n;b.setAttribute('aria-pressed','false');
-      var im=document.createElement('img');im.src=s.i;im.alt=s.n;im.loading='lazy';
-      var sp=document.createElement('span'),st=document.createElement('strong');st.textContent=s.n;
-      sp.append(st,document.createTextNode((s.p?money(s.p)+' · ':'')+s.d+' min'));
-      b.append(im,sp);b.onclick=function(){sel.value=s.n;sel.dispatchEvent(new Event('change'))};cb.append(b);
-    });
-  }
-  markCards();
+  var cb=$('cats');cb.replaceChildren();
+  gs.forEach(function(g){
+    var b=document.createElement('button');b.type='button';b.className='cat';b.dataset.g=g;b.setAttribute('role','radio');b.textContent=catName(g);
+    b.onclick=function(){cat=g;sel.value='';sel.dispatchEvent(new Event('change'));drawMenu()};
+    cb.append(b);
+  });
+  drawMenu();
   var ex=$('arteNote');if(ex)ex.textContent=av.arte?'Dijes o dibujos (nail art): '+money(av.arte)+' cada uno, se suman al valor del servicio.':'';
+}
+function drawMenu(){
+  document.querySelectorAll('#cats .cat').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.g===cat))});
+  var an=$('arteNote');if(an)an.hidden=cat!=='Uñas';
+  var cb=$('cards');cb.replaceChildren();
+  var items=(av.servicios||[]).filter(function(x){return (x.g||'Servicios')===cat});
+  cb.hidden=!items.length;
+  if(!items.length)return;
+  var hasImg=items.some(function(x){return x.i&&/^img\/[\w\/.-]+$/.test(x.i)});
+  cb.className='cards'+(hasImg?'':' menu');
+  var t=document.createElement('p');t.className='cards-t';t.textContent=hasImg?'Toca el diseño que quieres':'Toca el servicio que quieres';cb.append(t);
+  items.forEach(function(x){
+    var b=document.createElement('button');b.type='button';b.className='cd';b.dataset.n=x.n;b.setAttribute('aria-pressed','false');
+    if(x.i&&/^img\/[\w\/.-]+$/.test(x.i)){var im=document.createElement('img');im.src=x.i;im.alt=x.n;im.loading='lazy';b.append(im)}
+    var sp=document.createElement('span'),st=document.createElement('strong'),pr=document.createElement('em');
+    st.textContent=x.n;pr.textContent=(x.p?money(x.p)+' · ':'')+x.d+' min';sp.append(st,pr);
+    b.append(sp);b.onclick=function(){$('svc').value=x.n;$('svc').dispatchEvent(new Event('change'))};cb.append(b);
+  });
+  markCards();
 }
 
 function markCards(){document.querySelectorAll('#cards .cd').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.n===$('svc').value))})}
@@ -196,7 +215,7 @@ function freeSlots(date,dur){
 function drawSlots(){
   var box=$('slots');box.replaceChildren();pick=null;$('send').disabled=true;
   var s=svc(),d=$('fecha').value;
-  if(!av||!s||!d){$('slotsHint').textContent='Elige un día para ver los horarios libres.';return}
+  if(!av||!s||!d){$('slotsHint').textContent='Elige un servicio y un día para ver los horarios libres.';return}
   var list=freeSlots(d,s.d);
   if(!list.length){$('slotsHint').textContent='No quedan horarios libres ese día. Prueba con otro día o escríbenos por WhatsApp.';return}
   var ext=list.filter(function(st){return st.x>0})[0];
