@@ -1080,7 +1080,8 @@ function viewPrecios(){
       if(!armed){armed=true;e.target.textContent='¿Seguro?';return}
       list.splice(i,1);changed();render();
     },text:'Quitar'});
-    return h('div',{class:'svc-row'},h('div',{class:'svc-n'},fotoCtl(x.n,IMGS[x.n]||'',x.n,44),nm),h('div',{},pr),h('div',{},du),h('div',{},gr),h('label',{class:'svc-on'},on,h('span',{text:'Visible'})),h('div',{},del));
+    var cell=function(l,c){return h('div',{class:'svc-c'},h('span',{class:'mini',text:l}),c)};
+    return h('div',{class:'svc-row'+(x.a===0?' off':'')},h('div',{class:'svc-n'},fotoCtl(x.n,IMGS[x.n]||'',x.n,56),nm),cell('Precio ($)',pr),cell('Duración',du),cell('Grupo',gr),h('div',{class:'svc-act'},h('label',{class:'svc-on'},on,h('span',{text:'Visible'})),del));
   });
   var hrs=state.config.horarios;
   var hrRows=hrs.map(function(x,i){
@@ -1103,30 +1104,30 @@ function viewPrecios(){
     if(!rst.classList.contains('armed')){rst.classList.add('armed');rst.textContent='Confirmar: volver a la lista original';return}
     state.config.servicios=defaultServices();state.config.nailArt=NAIL_ART_DEFAULT;changed();render();toast('Lista original restaurada');
   },text:'Restaurar lista original'});
-  return h('section',{class:'panel','aria-label':'Precios'},
-    h('div',{class:'day-head'},h('h2',{text:'Ajustes del estudio'})),
-    h('h3',{text:'Logo del estudio',style:'margin:2px 0 4px'}),
-    h('div',{class:'logo-row'},fotoCtl('logo','img/logo.jpg','logo del estudio',88),
-      h('p',{class:'gc-help',style:'margin:0;flex:1 1 220px',text:fb.db?'Toca el cuadro para subir tu logo (JPG o PNG; mejor con fondo transparente). Se ve en la agenda, en la página de reservas y como icono de la pestaña del navegador. Con la × vuelves al logo original.':'Para cambiar el logo entra con tu cuenta de Google: se guarda en la nube.'})),
-    h('div',{class:'acts',style:'margin:10px 0 0'},fb.db?h('button',{class:'btn primary',type:'button',onclick:function(){
-      var el=document.getElementById('pubStatus');if(el)el.textContent='Publicando…';
-      publishDisponibilidad(true).then(function(ok){toast(ok?'Publicado en la página de reservas':'No se pudo publicar')});
-    },text:'Publicar en la página de reservas ahora'}):null),
-    h('p',{class:'gc-status',id:'pubStatus',text:fb.db?(pub.ok?'Publicado a las '+pub.ok+' Recarga la página de reservas para verlo.':'Aún no se ha publicado en esta sesión.'):''}),
-    h('h3',{text:'Servicios y precios',style:'margin:16px 0 4px'}),
-    h('p',{class:'gc-help',text:'Edita nombres, precios y duraciones cuando cambien. Los cambios se guardan solos y se ven en la página de reservas. Las citas ya agendadas conservan su precio. "Visible" decide si la clienta puede elegir ese servicio.'}),
-    h('div',{class:'row-inline'},h('div',{style:'max-width:260px'},h('label',{for:'pArt',text:'Dije o dibujo (nail art), precio c/u'}),art)),
-    h('h3',{text:'Fotos de la página',style:'margin:6px 0 4px'}),
-    h('p',{class:'gc-help',text:fb.db?'Toca una foto para cambiarla. Con la × vuelves a la original. También puedes cambiar la foto de cada servicio en la lista de más abajo.':'Para cambiar fotos entra con tu cuenta de Google: se guardan en la nube.'}),
-    h('div',{class:'foto-grid'},FOTOS_ESP.map(function(f){return h('div',{class:'foto-item'},fotoCtl(f[0],f[2],f[1],72),h('span',{text:f[1]}))})),
-    h('h3',{text:'Horarios de trabajo',style:'margin:14px 0 4px'}),
-    h('p',{class:'gc-help',text:'Son las horas de inicio que ve la clienta. El recargo se suma al precio (por ejemplo 7 a. m. y 7 p. m.). Una hora solo se ofrece si el servicio cabe antes de la siguiente cita.'}),
-    h('div',{class:'hr-list'},hrRows),
-    h('div',{class:'acts',style:'margin:8px 0 18px'},addHr),
-    h('h3',{text:'Servicios',style:'margin:6px 0 8px'}),
-    h('div',{class:'svc-head'},h('span',{text:'Servicio'}),h('span',{text:'Precio'}),h('span',{text:'Duración'}),h('span',{text:'Grupo'}),h('span',{text:''}),h('span',{text:''})),
-    h('div',{class:'svc-list'},rows),
-    h('div',{class:'acts',style:'margin-top:14px'},add,rst));
+  var GT={'Uñas':'Uñas','Pestañas':'Pestañas','Maquillaje':'Maquillaje','Otros':'Cejas y otros'};
+  var grupos=GRUPOS.map(function(g){
+    var idx=[];list.forEach(function(x,i){if((GRUPOS.indexOf(x.g)<0?'Otros':x.g)===g)idx.push(i)});
+    return idx.length?h('div',{class:'svc-group'},h('h3',{text:GT[g]+' ('+idx.length+')'}),h('div',{class:'svc-list'},idx.map(function(i){return rows[i]}))):null;
+  });
+  var sec=function(titulo,desc){var kids=[].slice.call(arguments,2),e=h('section',{class:'panel set-sec','aria-label':titulo},h('div',{class:'day-head'},h('h2',{text:titulo})),desc?h('p',{class:'gc-help',text:desc}):null);kids.forEach(function(k){if(k)e.append(k)});return e};
+  return h('div',{class:'stack'},
+    sec('Logo y publicación','Tu logo se ve en la agenda, en la página de reservas y en la pestaña del navegador.',
+      h('div',{class:'logo-row'},fotoCtl('logo','img/logo.jpg','logo del estudio',88),
+        h('p',{class:'gc-help',style:'margin:0;flex:1 1 220px',text:fb.db?'Toca el cuadro para subir tu logo (JPG o PNG; mejor con fondo transparente). Con la × vuelves al logo original.':'Para cambiar el logo entra con tu cuenta de Google: se guarda en la nube.'})),
+      h('div',{class:'acts',style:'margin:14px 0 0'},fb.db?h('button',{class:'btn primary',type:'button',onclick:function(){
+        var el=document.getElementById('pubStatus');if(el)el.textContent='Publicando…';
+        publishDisponibilidad(true).then(function(ok){toast(ok?'Publicado en la página de reservas':'No se pudo publicar')});
+      },text:'Publicar en la página de reservas ahora'}):null),
+      h('p',{class:'gc-status',id:'pubStatus',text:fb.db?(pub.ok?'Publicado a las '+pub.ok+' Recarga la página de reservas para verlo.':'Aún no se ha publicado en esta sesión.'):''})),
+    sec('Servicios y precios','Los cambios se guardan solos y se ven en la página de reservas. Las citas ya agendadas conservan su precio. "Visible" decide si la clienta puede elegir ese servicio. Toca la miniatura para cambiar su foto.',
+      h('div',{class:'row-inline'},h('div',{style:'max-width:260px'},h('label',{for:'pArt',text:'Dije o dibujo (nail art), precio c/u'}),art)),
+      h('div',{class:'svc-groups'},grupos),
+      h('div',{class:'acts',style:'margin-top:14px'},add,rst)),
+    sec('Horarios de trabajo','Son las horas de inicio que ve la clienta. El recargo se suma al precio (por ejemplo 7 a. m. y 7 p. m.). Una hora solo se ofrece si el servicio cabe antes de la siguiente cita.',
+      h('div',{class:'hr-list'},hrRows),
+      h('div',{class:'acts',style:'margin-top:10px'},addHr)),
+    sec('Fotos de la página',fb.db?'Toca una foto para cambiarla. Con la × vuelves a la original.':'Para cambiar fotos entra con tu cuenta de Google: se guardan en la nube.',
+      h('div',{class:'foto-grid'},FOTOS_ESP.map(function(f){return h('div',{class:'foto-item'},fotoCtl(f[0],f[2],f[1],72),h('span',{text:f[1]}))}))));
 }
 
 /* Todas las citas */

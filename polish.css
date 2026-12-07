@@ -212,3 +212,17 @@ header:not(.top) .logo-img{height:60px;max-width:200px}
 header:not(.top) .logo-img{height:84px;width:84px;border-radius:22px}
 .gate .logo-img{height:96px;width:96px;border-radius:24px}
 @media (max-width:600px){.logo-img{height:48px;width:48px;border-radius:14px}header:not(.top) .logo-img{height:72px;width:72px}}
+
+/* Ajustes: tarjetas por sección y servicios agrupados */
+.set-sec .day-head{margin-bottom:6px}
+.svc-group{margin-top:18px}
+.svc-group h3{font-size:1.05rem;margin:0 0 8px;color:var(--accent)}
+.svc-list{display:flex;flex-direction:column;gap:10px}
+.svc-row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:12px;margin:0}
+.svc-row.off{opacity:.62}
+.svc-n{align-items:center}
+.svc-c{min-width:0}
+.svc-c .mini{display:block;font-size:.72rem;font-weight:600;color:var(--muted);margin:0 0 3px 2px}
+.svc-act{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+@media (max-width:900px){.svc-row{grid-template-columns:repeat(3,minmax(0,1fr))}.svc-n{grid-column:1/-1}.svc-act{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}}
+@media (max-width:480px){.svc-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
