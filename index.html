@@ -369,7 +369,7 @@ function h(tag,props){
 }
 
 /* ---------- estado y almacenamiento ---------- */
-var state={citas:[],clientes:[],config:cfg({})};
+var state={citas:[],clientes:[],config:cfg({}),papelera:[]};
 var ui={rtipo:'dia',rdate:addDays(todayStr(),1),tab:'calendario',month:firstOfMonth(new Date()),sel:todayStr(),filter:'proximas',q:'',cq:''};
 var store={solicitudes:[],mode:'cargando',doc:null,writing:false,dirty:false,loaded:false};
 var LS_KEY='steff-beauty-agenda-v1';
@@ -395,7 +395,7 @@ function cfg(c){
 }
 function clean(d){
   d=d||{};
-  return {citas:Array.isArray(d.citas)?d.citas:[],clientes:Array.isArray(d.clientes)?d.clientes:[],config:cfg(d.config)};
+  return {citas:Array.isArray(d.citas)?d.citas:[],clientes:Array.isArray(d.clientes)?d.clientes:[],config:cfg(d.config),papelera:Array.isArray(d.papelera)?d.papelera:[]};
 }
 function setStatus(){
   var el=document.getElementById('saveState');
@@ -596,7 +596,7 @@ function renderStats(){
 function stat(l,v,s){return h('div',{class:'stat'},h('span',{text:l}),h('strong',{text:String(v)}),h('small',{text:s}))}
 
 function renderTabs(){
-  var tabs=[['calendario','Calendario'],['recordatorios','Recordatorios'],['citas','Todas las citas'],['clientes','Clientes ('+state.clientes.length+')'],['precios','Ajustes']];
+  var tabs=[['calendario','Calendario'],['recordatorios','Recordatorios'],['citas','Todas las citas'],['clientes','Clientes ('+state.clientes.length+')'],['eliminadas','Eliminadas ('+state.papelera.length+')'],['precios','Ajustes']];
   if(fb.db)tabs.splice(1,0,['solicitudes','Solicitudes ('+(store.solicitudes||[]).length+')']);
   document.getElementById('tabs').replaceChildren.apply(document.getElementById('tabs'),tabs.map(function(t){
     return h('button',{class:'tab',role:'tab',type:'button','aria-selected':String(ui.tab===t[0]),onclick:function(){ui.tab=t[0];render()},text:t[1]});
@@ -610,6 +610,7 @@ function renderView(){
   else if(ui.tab==='recordatorios')v.replaceChildren(viewRecordatorios());
   else if(ui.tab==='citas')v.replaceChildren(viewCitas());
   else if(ui.tab==='precios')v.replaceChildren(viewPrecios());
+  else if(ui.tab==='eliminadas')v.replaceChildren(viewEliminadas());
   else v.replaceChildren(viewClientes());
 }
 
@@ -1145,16 +1146,19 @@ function viewPrecios(){
     sec('Horarios de trabajo','Son las horas de inicio que ve la clienta. El recargo se suma al precio (por ejemplo 7 a. m. y 7 p. m.). Una hora solo se ofrece si el servicio cabe antes de la siguiente cita.',
       h('div',{class:'hr-list'},hrRows),
       h('div',{class:'acts',style:'margin-top:10px'},addHr)),
-    sec('Borrar todas las citas','Sirve para empezar de cero, por ejemplo para volver a agendar a mano las citas que ya tenías. Se descarga una copia de seguridad antes de borrar. Tus clientas y tus precios no se tocan.',
+    sec('Empezar de cero','Para dejar la agenda limpia antes de usarla. Las citas borradas quedan en la pestaña "Eliminadas" y se descarga una copia de seguridad antes de borrar. Tus precios, horarios y fotos no se tocan.',
       (function(){
-        var n=state.citas.length,inp=h('input',{type:'text',id:'wipeIn',placeholder:'Escribe BORRAR',autocomplete:'off','aria-label':'Escribe BORRAR para confirmar'}),
-        btn=h('button',{class:'btn danger',type:'button',disabled:true,text:'Borrar '+n+' cita'+(n===1?'':'s'),onclick:function(){
+        var nc=state.citas.length,nk=state.clientes.length,inp=h('input',{type:'text',id:'wipeIn',placeholder:'Escribe BORRAR',autocomplete:'off','aria-label':'Escribe BORRAR para confirmar'});
+        function wipe(todo){
           document.getElementById('btnBackup').click();
-          state.citas.forEach(function(c){if(c.gcalId)state.config.gcalTrash.push(c.gcalId)});
-          state.citas=[];ui.sel=todayStr();commit('Citas borradas. Ya puedes agendar las nuevas.');
-        }});
-        inp.addEventListener('input',function(){btn.disabled=!(n>0&&inp.value.trim().toUpperCase()==='BORRAR')});
-        return h('div',{class:'row-inline'},h('div',{style:'max-width:260px'},inp),btn);
+          state.citas.forEach(function(c){toTrash(c,todo?'Borrado al empezar de cero':'Borrado masivo')});
+          state.citas=[];if(todo)state.clientes=[];
+          ui.sel=todayStr();ui.tab='calendario';commit(todo?'Agenda limpia. Ya puedes empezar.':'Citas borradas. Ya puedes agendar las nuevas.');
+        }
+        var b1=h('button',{class:'btn danger',type:'button',disabled:true,text:'Borrar '+nc+' cita'+(nc===1?'':'s'),onclick:function(){wipe(false)}}),
+            b2=h('button',{class:'btn danger',type:'button',disabled:true,text:'Dejar todo limpio (citas y '+nk+' clienta'+(nk===1?'':'s')+')',onclick:function(){wipe(true)}});
+        inp.addEventListener('input',function(){var ok=inp.value.trim().toUpperCase()==='BORRAR';b1.disabled=!(ok&&nc>0);b2.disabled=!(ok&&(nc>0||nk>0))});
+        return h('div',{},h('div',{class:'row-inline'},h('div',{style:'max-width:260px'},inp)),h('div',{class:'acts',style:'margin-top:10px'},b1,b2));
       })()),
     sec('Fotos de la página',fb.db?'Toca una foto para cambiarla. Con la × vuelves a la original.':'Para cambiar fotos entra con tu cuenta de Google: se guardan en la nube.',
       h('div',{class:'foto-grid'},FOTOS_ESP.map(function(f){return h('div',{class:'foto-item'},fotoCtl(f[0],f[2],f[1],72),h('span',{text:f[1]}))}))));
@@ -1326,8 +1330,8 @@ function openCitaForm(cita,preset){
   if(!isNew){
     delBtn=h('button',{class:'btn danger spacer',type:'button',onclick:function(){
       if(!delBtn.classList.contains('armed')){delBtn.classList.add('armed');delBtn.textContent='Confirmar eliminar';return}
-      if(c.gcalId)state.config.gcalTrash.push(c.gcalId);
-      state.citas=state.citas.filter(function(x){return x.id!==c.id});closeModal();commit('Cita eliminada');
+      toTrash(c,'Eliminada');
+      state.citas=state.citas.filter(function(x){return x.id!==c.id});closeModal();commit('Cita eliminada. Está en la pestaña Eliminadas.');
     },text:'Eliminar'});
   }
   var form=h('form',{class:'form',novalidate:true,onsubmit:function(e){
@@ -1400,6 +1404,53 @@ function openReagendar(c){
       h('button',{class:'btn',type:'button',onclick:closeModal,text:'Cancelar'}),
       h('button',{class:'btn primary',type:'submit',text:'Reagendar'})));
   modal('Reagendar cita',form);refresh();
+}
+
+/* Eliminadas: cada cita que se borra queda aquí para poder verla o devolverla */
+function toTrash(c,motivo){
+  var cl=clientOf(c);
+  state.papelera.unshift({id:uid(),cita:JSON.parse(JSON.stringify(c)),cliente:{id:cl.id,nombre:cl.nombre,telefono:cl.telefono||'',notas:cl.notas||''},borrada:new Date().toISOString(),motivo:motivo||'Eliminada'});
+  if(state.papelera.length>800)state.papelera.length=800;
+  if(c.gcalId)state.config.gcalTrash.push(c.gcalId);
+}
+function restoreTrash(t){
+  var c=JSON.parse(JSON.stringify(t.cita));delete c.gcalId;
+  if(!state.clientes.some(function(x){return x.id===c.clienteId})){
+    var m=state.clientes.filter(function(x){return norm(x.nombre)===norm(t.cliente.nombre)})[0];
+    if(m)c.clienteId=m.id;else{var k=JSON.parse(JSON.stringify(t.cliente));k.id=c.clienteId||uid();c.clienteId=k.id;state.clientes.push(k)}
+  }
+  state.citas.push(c);
+  state.papelera=state.papelera.filter(function(x){return x.id!==t.id});
+  ui.sel=c.fecha;ui.month=firstOfMonth(parseYmd(c.fecha));
+  commit('Cita devuelta a la agenda');
+}
+function viewEliminadas(){
+  var list=state.papelera,armAll=false;
+  var all=h('button',{class:'btn small danger',type:'button',onclick:function(){
+    if(!armAll){armAll=true;all.textContent='Confirmar: borrar para siempre';return}
+    state.papelera=[];commit('Eliminadas vaciadas');
+  },text:'Vaciar eliminadas'});
+  var head=h('section',{class:'panel'},h('div',{class:'day-head'},h('h2',{text:'Citas eliminadas'}),list.length?all:null),
+    h('p',{class:'gc-help',text:'Aquí queda cada cita que eliminas, con la fecha en que la borraste. Puedes devolverla a la agenda con "Restaurar".'}));
+  if(!list.length)return h('div',{class:'stack'},head,h('div',{class:'empty'},h('p',{text:'Todavía no hay citas eliminadas.'})));
+  var rows=list.map(function(t){
+    var c=t.cita,armed=false;
+    var del=h('button',{class:'btn small danger',type:'button',onclick:function(){
+      if(!armed){armed=true;del.textContent='Confirmar';return}
+      state.papelera=state.papelera.filter(function(x){return x.id!==t.id});commit('Quitada para siempre')
+    },text:'Quitar para siempre'});
+    var when=new Date(t.borrada).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+    return h('article',{class:'cita st-cancelada'},
+      h('div',{class:'c-time'},h('strong',{text:fmt12(toMin(c.hora))}),h('span',{text:(c.duracion||0)+' min'})),
+      h('div',{},
+        h('p',{class:'c-name',text:t.cliente.nombre}),
+        h('p',{class:'c-meta',text:fmtShort(c.fecha)+' · '+c.servicio+(t.cliente.telefono?' · '+t.cliente.telefono:'')}),
+        h('div',{class:'chips'},h('span',{class:'chip cancelada',text:t.motivo+' el '+when}),
+          (+c.precio||0)>0?h('span',{class:'chip info',text:'Total '+money(c.precio)}):null,
+          h('span',{class:'chip '+(c.abonoOk?'confirmada':''),text:c.abonoOk?'Abono recibido':'Abono pendiente'})),
+        h('div',{class:'acts'},h('button',{class:'btn small primary',type:'button',onclick:function(){restoreTrash(t)},text:'Restaurar'}),del)));
+  });
+  return h('div',{class:'stack'},head,h('section',{class:'panel'},h('div',{class:'list'},rows)));
 }
 
 function openClienteForm(cl){
