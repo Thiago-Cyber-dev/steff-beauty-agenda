@@ -473,7 +473,7 @@ function googleSignIn(){
 }
 function signOut(){
   if(fb.unsub){fb.unsub();fb.unsub=null}
-  if(fb.unsubSol){fb.unsubSol();fb.unsubSol=null}
+  if(fb.unsubSol){fb.unsubSol();fb.unsubSol=null}if(fb.unsubRes){fb.unsubRes();fb.unsubRes=null}store.locks={};store.locksOk=false;
   store.solicitudes=[];
   clearToken();store.doc=null;store.loaded=false;
   if(fb.auth)fb.auth.signOut();
@@ -502,7 +502,7 @@ function initStore(){
       try{db.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
       fb.auth.onAuthStateChanged(function(user){
         if(fb.unsub){fb.unsub();fb.unsub=null}
-        if(fb.unsubSol){fb.unsubSol();fb.unsubSol=null}
+        if(fb.unsubSol){fb.unsubSol();fb.unsubSol=null}if(fb.unsubRes){fb.unsubRes();fb.unsubRes=null}store.locks={};store.locksOk=false;
         if(!user){store.mode='cargando';store.loaded=false;state=clean();setStatus();showGate('Entra con tu cuenta de Google para ver la agenda.');return}
         hideGate();
         store.doc=db.collection('agenda').doc('main');
@@ -511,6 +511,10 @@ function initStore(){
           store.solicitudes=q.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return (a.fecha+a.hora)<(b.fecha+b.hora)?-1:1});
           render();schedulePublish();
         },function(){store.solicitudes=[]});
+        fb.unsubRes=db.collection('reservas').onSnapshot(function(q){
+          store.locks={};q.docs.forEach(function(d){var x=d.data()||{},t=x.t&&x.t.toMillis?x.t.toMillis():0;store.locks[d.id]={f:x.f,m:x.m,t:t}});
+          store.locksOk=true;schedulePublish();
+        },function(){store.locksOk=false});
         fb.unsub=store.doc.onSnapshot(function(snap){clearTimeout(store.timer);hideGate();applyRemote(snap.exists?snap.data():null)},function(err){
           clearTimeout(store.timer);
           showGate(err&&err.code==='permission-denied'?'Esta cuenta ('+(user.email||'')+') no tiene acceso a la agenda. Entra con la cuenta autorizada.':'No se pudo abrir la agenda ('+(err&&err.code||'error')+').',true);
@@ -545,6 +549,16 @@ function conflicts(fecha,hora,dur,excludeId){
     var cs=toMin(c.hora),ce=cs+c.duracion;
     return s<ce&&cs<e;
   });
+}
+/* Quién ocupa ya esa hora: citas agendadas y solicitudes pendientes (nombre + hora). */
+function ocupantes(fecha,hora,dur,excCita,excSol){
+  var s=toMin(hora),e=s+(+dur||60),out=conflicts(fecha,hora,dur,excCita).map(function(c){return clientOf(c).nombre+' ('+fmt12(toMin(c.hora))+')'});
+  (store.solicitudes||[]).forEach(function(x){
+    if(x.id===excSol||x.fecha!==fecha||!x.hora)return;
+    var a=toMin(x.hora),b=a+solDur(x);
+    if(s<b&&a<e)out.push((x.nombre||'Solicitud')+' (solicitud, '+fmt12(a)+')');
+  });
+  return out;
 }
 var ABONO=20000;
 function abonoMonto(c){return c.abono===undefined||c.abono===''?ABONO:(+c.abono||0)}
@@ -975,7 +989,28 @@ function svcByName(n){return svcObj(n)||{n:n||'Otro servicio',d:60,p:0}}
 var pub={timer:null,last:'',ok:'',err:''};
 function schedulePublish(){
   if(!fb.db||store.mode!=='nube')return;
-  clearTimeout(pub.timer);pub.timer=setTimeout(publishDisponibilidad,2000);
+  clearTimeout(pub.timer);pub.timer=setTimeout(function(){publishDisponibilidad();syncLocks()},2000);
+}
+/* Bloqueo de horas: cada media hora ocupada tiene un documento en "reservas".
+   Así dos clientas no pueden pedir la misma hora aunque lo hagan a la vez. */
+function lockCells(f,hora,dur){var s=toMin(hora),a=[],c=Math.floor(s/30)*30;for(;c<s+(+dur||60);c+=30)a.push(f+'_'+c);return a}
+var lockBusy=false;
+function syncLocks(){
+  if(!fb.db||store.mode!=='nube'||!store.locksOk||lockBusy)return;
+  var t=todayStr(),need={};
+  state.citas.forEach(function(c){if(!c.ejemplo&&c.fecha>=t&&(c.estado==='pendiente'||c.estado==='confirmada'))lockCells(c.fecha,c.hora,c.duracion).forEach(function(id){need[id]=1})});
+  (store.solicitudes||[]).forEach(function(x){if(x.fecha&&x.hora&&x.fecha>=t)lockCells(x.fecha,x.hora,solDur(x)).forEach(function(id){need[id]=1})});
+  var ops=[],now=Date.now();
+  Object.keys(need).forEach(function(id){if(!store.locks[id])ops.push(['set',id])});
+  Object.keys(store.locks).forEach(function(id){var l=store.locks[id];if((!need[id]&&(!l.t||now-l.t>90000))||(l.f&&l.f<t))ops.push(['del',id])});
+  if(!ops.length)return;
+  lockBusy=true;
+  var chunks=[];for(var i=0;i<ops.length;i+=400)chunks.push(ops.slice(i,i+400));
+  chunks.reduce(function(p,ch){return p.then(function(){
+    var b=fb.db.batch(),ts=firebase.firestore.FieldValue.serverTimestamp();
+    ch.forEach(function(o){var ref=fb.db.collection('reservas').doc(o[1]);if(o[0]==='set')b.set(ref,{f:o[1].slice(0,10),m:+o[1].slice(11),t:ts});else b.delete(ref)});
+    return b.commit();
+  })},Promise.resolve()).catch(function(){}).then(function(){lockBusy=false});
 }
 function solDur(x){
   var d=+svcByName(x.servicio).d||60,m=/Además: ([^.]+)\./.exec(x.notas||'');
@@ -1026,6 +1061,8 @@ function aceptarSolicitud(x){
   if(!client){client={id:uid(),nombre:name,telefono:x.telefono||'',notas:''};state.clientes.push(client)}
   else if(x.telefono&&!client.telefono)client.telefono=x.telefono;
   var sv=svcByName(x.servicio);
+  var ocu=conflicts(x.fecha,x.hora,solDur(x),'');
+  if(ocu.length){toast('No se puede aceptar: esa hora ya está ocupada por '+clientOf(ocu[0]).nombre+'. Recházala o reagenda la otra cita.');return}
   var fm=/^Forma de uña: ([^.]+)\.\s*/.exec(x.notas||''),forma=fm?fm[1].trim():'',nts=fm?String(x.notas).slice(fm[0].length):(x.notas||'');
   var em=/^Además: ([^.]+)\.\s*/.exec(nts),extras=[];
   if(em){nts=nts.slice(em[0].length);extras=em[1].split(' | ').map(svcByName).filter(Boolean)}
@@ -1070,7 +1107,7 @@ function viewSolicitudes(){
     h('div',{class:'acts'},cpy));
   var list=store.solicitudes||[];
   var rows=list.length?list.map(function(x){
-    var sv=svcByName(x.servicio),cf=conflicts(x.fecha,x.hora,sv.d,'');
+    var sv=svcByName(x.servicio),cf=conflicts(x.fecha,x.hora,solDur(x),'');
     var armed=false;
     var rej=h('button',{class:'btn small danger',type:'button',onclick:function(){
       if(!armed){armed=true;rej.classList.add('armed');rej.textContent='Confirmar rechazo';return}
@@ -1084,7 +1121,7 @@ function viewSolicitudes(){
         h('p',{class:'c-meta',text:fmtLong(x.fecha)+' · '+sv.n+(x.telefono?' · '+x.telefono:'')}),
         x.notas?h('p',{class:'c-note',text:x.notas}):null,
         x.imagenes&&x.imagenes.length?h('div',{class:'thumbs-big'},x.imagenes.map(function(u){return h('a',{href:u,target:'_blank',rel:'noopener'},h('img',{src:u,alt:'Diseño de referencia'}))})):null,
-        cf.length?h('div',{class:'chips'},h('span',{class:'chip cancelada',text:'Se cruza con '+cf.map(function(c){return clientOf(c).nombre}).join(', ')})):null,
+        cf.length?h('div',{class:'chips'},h('span',{class:'chip cancelada',text:'Hora ocupada por '+cf.map(function(c){return clientOf(c).nombre}).join(', ')+': no se puede aceptar'})):null,
         h('div',{class:'acts'},
           h('button',{class:'btn small primary',type:'button',onclick:function(){aceptarSolicitud(x)},text:'Aceptar y pedir abono'}),
           rej,
@@ -1303,9 +1340,9 @@ function openCitaForm(cita,preset){
   function refreshConflict(){
     info.replaceChildren();
     if(!fDate.value)return;
-    var cf=conflicts(fDate.value,fTime.value,+fDur.value,c.id);
+    var cf=ocupantes(fDate.value,fTime.value,+fDur.value,c.id,'');
     if(cf.length){
-      info.append(h('div',{class:'warn-box',text:'Se cruza con '+cf.map(function(x){return clientOf(x).nombre+' ('+fmt12(toMin(x.hora))+')'}).join(', ')+'. Puedes guardar igual si lo necesitas.'}));
+      info.append(h('div',{class:'warn-box',text:'Esa hora ya está ocupada por '+cf.join(', ')+'. Elige otra hora u otro día.'}));
     }else{
       var end=toMin(fTime.value)+(+fDur.value);
       info.append(h('div',{class:'ok-box',text:'Horario libre. Termina a las '+fmt12(end)}));
@@ -1356,6 +1393,8 @@ function openCitaForm(cita,preset){
     if(!client){client={id:uid(),nombre:name,telefono:'',notas:''};state.clientes.push(client)}
     if(fPhone.value.trim())client.telefono=fPhone.value.trim();
     if(!picked.length){err.hidden=false;err.textContent='Elige al menos un servicio.';return}
+    var st0=isNew?'pendiente':fState.value,oc=(st0==='pendiente'||st0==='confirmada')?ocupantes(fDate.value,fTime.value,+fDur.value,c.id,''):[];
+    if(oc.length){err.hidden=false;err.textContent='No se puede agendar: esa hora ya está ocupada por '+oc.join(', ')+'. Elige otra hora u otro día.';return}
     var data={clienteId:client.id,servicio:picked.join(' + '),servicios:picked.slice(),duracion:+fDur.value,fecha:fDate.value,hora:fTime.value,
       abono:fAbono.value===''?ABONO:+fAbono.value,abonoOk:fAbonoOk.value==='1',forma:fForma.value,precio:fPrice.value===''?0:+fPrice.value,arte:+fArt.value||0,notas:fNotes.value.trim(),estado:fState.value};
     if(isNew){
@@ -1397,8 +1436,8 @@ function openReagendar(c){
   function refresh(){
     info.replaceChildren();
     if(!fDate.value)return;
-    var cf=conflicts(fDate.value,fTime.value,c.duracion,c.id);
-    info.append(cf.length?h('div',{class:'warn-box',text:'Se cruza con '+cf.map(function(x){return clientOf(x).nombre+' ('+fmt12(toMin(x.hora))+')'}).join(', ')+'.'}):
+    var cf=ocupantes(fDate.value,fTime.value,c.duracion,c.id,'');
+    info.append(cf.length?h('div',{class:'warn-box',text:'Esa hora ya está ocupada por '+cf.join(', ')+'. Elige otra.'}):
       h('div',{class:'ok-box',text:'Horario libre. Termina a las '+fmt12(toMin(fTime.value)+c.duracion)}));
   }
   fDate.addEventListener('change',refresh);fTime.addEventListener('change',refresh);
@@ -1406,6 +1445,8 @@ function openReagendar(c){
     e.preventDefault();
     if(!fDate.value)return;
     if(fDate.value===c.fecha&&fTime.value===c.hora){closeModal();return}
+    var oc=ocupantes(fDate.value,fTime.value,c.duracion,c.id,'');
+    if(oc.length){info.replaceChildren(h('div',{class:'warn-box',role:'alert',text:'No se puede reagendar: esa hora ya está ocupada por '+oc.join(', ')+'.'}));return}
     c.historial=(c.historial||[]).concat([{fecha:c.fecha,hora:c.hora}]);
     c.fecha=fDate.value;c.hora=fTime.value;c.recordado=false;c.rec30=false;
     if(c.estado==='cancelada'||c.estado==='realizada')c.estado='pendiente';

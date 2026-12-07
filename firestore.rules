@@ -36,6 +36,18 @@ service cloud.firestore {
       allow delete: if esDueno();
     }
 
+    // Horas apartadas: una clienta no puede apartar una media hora que ya está tomada (crear sobre un documento existente se rechaza).
+    // Solo guarda día y hora, nada personal. Las dueñas limpian los que ya no hacen falta.
+    match /reservas/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['f','m','t'])
+        && request.resource.data.f is string && request.resource.data.f.size() == 10
+        && request.resource.data.m is int && request.resource.data.m >= 0 && request.resource.data.m < 1440 && request.resource.data.m % 30 == 0
+        && id == request.resource.data.f + '_' + string(request.resource.data.m)
+        && request.resource.data.t == request.time;
+      allow delete: if esDueno();
+    }
+
     // Solicitudes de cita: cualquiera puede CREAR una, nadie salvo las dueñas puede leer, cambiar o borrar.
     match /solicitudes/{id} {
       allow create: if request.resource.data.keys().hasOnly(['nombre','telefono','servicio','fecha','hora','notas','imagenes','estado','creada'])

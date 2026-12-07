@@ -143,7 +143,7 @@ textarea{min-height:76px;resize:vertical}
 (function(){
 'use strict';
 var C=window.STEFF_CONFIG||{};
-var av=null,pick=null,db=null,sending=false;
+var av=null,pick=null,db=null,sending=false,locks={};
 function $(i){return document.getElementById(i)}
 function pad(n){return String(n).padStart(2,'0')}
 function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
@@ -164,10 +164,14 @@ function init(){
   var base='https://www.gstatic.com/firebasejs/10.12.2/';
   loadScript(base+'firebase-app-compat.js').then(function(){return loadScript(base+'firebase-firestore-compat.js')}).then(function(){
     firebase.initializeApp(C.firebase);db=firebase.firestore();
+    db.collection('reservas').onSnapshot(function(q){
+      locks={};q.docs.forEach(function(d){locks[d.id]=1});
+      if(av)drawSlots(true);
+    },function(){});
     db.collection('publico').doc('disponibilidad').onSnapshot(function(snap){
       av=snap.exists?snap.data():null;
       if(!av){showErr('loadErr','Los horarios todavía no están disponibles. Escríbenos por WhatsApp.');return}
-      showErr('loadErr','');fillServices();drawSlots();dayChips();reveal();
+      showErr('loadErr','');fillServices();drawSlots(true);dayChips();reveal();
     },function(){showErr('loadErr','No se pudieron cargar los horarios. Revisa tu conexión y recarga la página.')});
   }).catch(function(){showErr('loadErr','No se pudo cargar la página de reservas. Revisa tu conexión y recarga.')});
 }
@@ -267,6 +271,7 @@ function svc(){
   if(!l.length)return null;
   return {n:l.map(function(s){return s.n}).join(' + '),d:l.reduce(function(a,s){return a+(+s.d||0)},0),p:l.reduce(function(a,s){return a+(+s.p||0)},0),dd:l.some(function(s){return s.dd}),list:l}
 }
+function cellsOf(date,m,dur){var a=[],c=Math.floor(m/30)*30;for(;c<m+dur;c+=30)a.push(date+'_'+c);return a}
 function freeSlots(date,dur){
   var now=new Date(),res=[];
   if(date<ymd(now))return res;
@@ -281,12 +286,14 @@ function freeSlots(date,dur){
     var m=st.m,e=m+dur;
     if(m<minStart)return;
     if(busy.some(function(o){return m<o.h&&o.d<e}))return;
+    if(cellsOf(date,m,dur).some(function(id){return locks[id]}))return;
     res.push(st);
   });
   return res;
 }
-function drawSlots(){
-  var box=$('slots');box.replaceChildren();pick=null;$('send').disabled=true;
+function drawSlots(keep){drawSlots0(keep);reveal()}
+function drawSlots0(keep){
+  var box=$('slots'),prev=keep===true?pick:null;box.replaceChildren();pick=null;$('send').disabled=true;
   var s=svc(),d=$('fecha').value;
   if(!av||!s||!d){$('slotsHint').textContent='Elige un servicio y un día para ver los horarios libres.';return}
   var list=freeSlots(d,s.d);
@@ -300,6 +307,7 @@ function drawSlots(){
       pick=m;[].forEach.call(box.children,function(x){x.setAttribute('aria-checked',String(x===b))});$('send').disabled=false;reveal();goTo('stDatos');
     });
     box.append(b);
+    if(prev===m){pick=m;b.setAttribute('aria-checked','true');$('send').disabled=false}
   });
 }
 function dayChips(){
@@ -393,11 +401,16 @@ $('form').addEventListener('submit',function(e){
     estado:'nueva',creada:firebase.firestore.FieldValue.serverTimestamp()
   };
   if(fotos.length)doc.imagenes=fotos.slice();
-  db.collection('solicitudes').add(doc).then(function(){
+  /* La solicitud y el bloqueo de la hora se guardan juntos: si otra clienta ya tomó esa hora, no se envía. */
+  var batch=db.batch(),ts=firebase.firestore.FieldValue.serverTimestamp();
+  cellsOf(d,pick,s.d).forEach(function(id){batch.set(db.collection('reservas').doc(id),{f:d,m:+id.split('_')[1],t:ts})});
+  batch.set(db.collection('solicitudes').doc(),doc);
+  batch.commit().then(function(){
     log.push(Date.now());try{localStorage.setItem('steffReq',JSON.stringify(log))}catch(x){}
     finish(nombre,s,d,pick);
-  }).catch(function(){
-    showErr('formErr','No se pudo enviar la solicitud. Revisa tu conexión o escríbenos por WhatsApp.');
+  }).catch(function(e){
+    if(e&&e.code==='permission-denied'){cellsOf(d,pick,s.d).forEach(function(id){locks[id]=1});pick=null;drawSlots();$('slotsHint').textContent='Esa hora acaba de ser tomada por otra clienta. Elige otra hora, por favor.';goTo('slotsLbl')}
+    else showErr('formErr','No se pudo enviar la solicitud. Revisa tu conexión o escríbenos por WhatsApp.');
   }).then(function(){sending=false;$('send').textContent='Pedir mi cita';$('send').disabled=pick==null});
 });
 function finish(nombre,s,d,m){
