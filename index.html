@@ -105,6 +105,7 @@ header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:8px 0
 .svc-on{display:flex;gap:6px;align-items:center;font-size:.84rem;white-space:nowrap}
 .svc-on input{width:auto}
 @media(max-width:760px){.svc-head{display:none}.svc-row{grid-template-columns:1fr 1fr;padding:12px 0}.svc-n{grid-column:1/-1}}
+.hr-list{display:flex;flex-direction:column;gap:8px}.hr-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;max-width:460px}
 .c-note{font-size:.86rem;margin:6px 0 0;padding:6px 10px;background:var(--soft);border-radius:8px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chip{font-size:.74rem;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--warn-bg);color:var(--warn)}
@@ -229,11 +230,13 @@ function defaultServices(){
 }
 var IMGS={'Aura':'img/pestanas/aura.jpg','Hawaiano':'img/pestanas/hawaiano.jpg','Griego':'img/pestanas/griego.jpg','Wispy':'img/pestanas/wispy.jpg','Megavolumen':'img/pestanas/megavolumen.jpg','Egipcio':'img/pestanas/egipcio.jpg'};
 function SV(){return state.config.servicios}
+function recargo(hh){var x=state.config.horarios.filter(function(o){return o.h===hh})[0];return x?(+x.x||0):0}
 function svcActivos(){return SV().filter(function(x){return x.a!==0})}
 function svcObj(n){return SV().filter(function(x){return x.n===n})[0]}
 var FORMAS=['Stiletto','Coffin','Square','Almond'];
 var ESTADOS=[['pendiente','Pendiente'],['confirmada','Confirmada'],['realizada','Realizada'],['cancelada','Cancelada']];
-var SLOT_START=8*60, SLOT_END=20*60;
+var SLOT_START=6*60, SLOT_END=22*60;
+function defaultHorarios(){return [['07:00',10000],['09:00',0],['11:00',0],['13:00',0],['15:00',0],['17:00',0],['19:00',10000]].map(function(a){return {h:a[0],x:a[1]}})}
 
 /* ---------- utilidades ---------- */
 function pad(n){return String(n).padStart(2,'0')}
@@ -287,6 +290,8 @@ function cfg(c){
   if(!Array.isArray(c.gcalTrash))c.gcalTrash=[];
   if(!Array.isArray(c.servicios)||!c.servicios.length)c.servicios=defaultServices();
   if(typeof c.nailArt!=='number'||c.nailArt<0)c.nailArt=NAIL_ART_DEFAULT;
+  if(!Array.isArray(c.horarios)||!c.horarios.length)c.horarios=defaultHorarios();
+  if(!c.v2){c.v2=1;c.servicios.forEach(function(x){if(x.d===150)x.d=120})}
   return c;
 }
 function clean(d){
@@ -860,7 +865,7 @@ function publishDisponibilidad(){
     if(!x.fecha||!x.hora||x.fecha<t)return;
     occ.push({f:x.fecha,d:toMin(x.hora),h:toMin(x.hora)+svcByName(x.servicio).d});
   });
-  var data={ocupado:occ,servicios:svcActivos().map(function(x){var o={n:x.n,d:x.d,p:+x.p||0,g:x.g||'Otros'};if(IMGS[x.n])o.i=IMGS[x.n];return o}),arte:+state.config.nailArt||0,contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
+  var data={ocupado:occ,servicios:svcActivos().map(function(x){var o={n:x.n,d:x.d,p:+x.p||0,g:x.g||'Otros'};if(IMGS[x.n])o.i=IMGS[x.n];return o}),arte:+state.config.nailArt||0,horas:state.config.horarios.map(function(x){return {h:x.h,x:+x.x||0}}),contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
   var sig=JSON.stringify(data);if(sig===pub.last)return;
   pub.last=sig;data.actualizada=new Date().toISOString();
   fb.db.collection('publico').doc('disponibilidad').set(data).catch(function(){pub.last=''});
@@ -886,7 +891,7 @@ function aceptarSolicitud(x){
   if(!client){client={id:uid(),nombre:name,telefono:x.telefono||'',notas:''};state.clientes.push(client)}
   else if(x.telefono&&!client.telefono)client.telefono=x.telefono;
   var sv=svcByName(x.servicio);
-  var c={id:uid(),clienteId:client.id,servicio:sv.n,duracion:sv.d,fecha:x.fecha,hora:x.hora,precio:+sv.p||0,abono:ABONO,abonoOk:false,forma:'',
+  var c={id:uid(),clienteId:client.id,servicio:sv.n,duracion:sv.d,fecha:x.fecha,hora:x.hora,precio:(+sv.p||0)+recargo(x.hora),abono:ABONO,abonoOk:false,forma:'',
     notas:x.notas||'',estado:'pendiente',historial:[],creada:new Date().toISOString(),origen:'web'};
   var imgs=(x.imagenes||[]).filter(function(u){return typeof u==='string'});
   if(imgs.length){c.diseno=imgs.length;fb.db.collection('disenos').doc(c.id).set({imagenes:imgs}).catch(function(){toast('No se pudieron guardar las fotos del diseño.')})}
@@ -963,6 +968,18 @@ function viewPrecios(){
     },text:'Quitar'});
     return h('div',{class:'svc-row'},h('div',{class:'svc-n'},nm),h('div',{},pr),h('div',{},du),h('div',{},gr),h('label',{class:'svc-on'},on,h('span',{text:'Visible'})),h('div',{},del));
   });
+  var hrs=state.config.horarios;
+  var hrRows=hrs.map(function(x,i){
+    var t=ctl({type:'time',value:x.h,step:'900','aria-label':'Hora de inicio',onchange:function(e){
+      if(!e.target.value){e.target.value=x.h;return}
+      if(hrs.some(function(o,k){return k!==i&&o.h===e.target.value})){toast('Esa hora ya existe');e.target.value=x.h;return}
+      x.h=e.target.value;hrs.sort(function(a,b){return a.h<b.h?-1:1});changed();render()}});
+    var ex=ctl({type:'number',min:'0',step:'1000',value:String(x.x||0),'aria-label':'Recargo',onchange:function(e){x.x=Math.max(0,+e.target.value||0);changed();toast('Guardado')}});
+    var q=h('button',{class:'btn small danger',type:'button',onclick:function(e){if(!q.dataset.a){q.dataset.a=1;e.target.textContent='¿Seguro?';return}hrs.splice(i,1);changed();render()},text:'Quitar'});
+    return h('div',{class:'hr-row'},h('div',{},h('label',{text:'Hora',style:'font-size:.78rem'}),t),h('div',{},h('label',{text:'Recargo (+$)',style:'font-size:.78rem'}),ex),q);
+  });
+  var addHr=h('button',{class:'btn',type:'button',onclick:function(){
+    var n=0;while(hrs.some(function(o){return o.h===hhmm(8*60+n*30)}))n++;hrs.push({h:hhmm(8*60+n*30),x:0});hrs.sort(function(a,b){return a.h<b.h?-1:1});changed();render()},text:'+ Agregar horario'});
   var art=ctl({type:'number',min:'0',step:'500',id:'pArt',value:String(state.config.nailArt||0),onchange:function(e){state.config.nailArt=Math.max(0,+e.target.value||0);changed();toast('Guardado')}});
   var add=h('button',{class:'btn primary',type:'button',onclick:function(){
     var n='Servicio nuevo',k=1;while(list.some(function(o){return o.n===n}))n='Servicio nuevo '+(++k);
@@ -976,6 +993,11 @@ function viewPrecios(){
     h('div',{class:'day-head'},h('h2',{text:'Servicios y precios'})),
     h('p',{class:'gc-help',text:'Edita nombres, precios y duraciones cuando cambien. Los cambios se guardan solos y se ven en la página de reservas. Las citas ya agendadas conservan su precio. "Visible" decide si la clienta puede elegir ese servicio.'}),
     h('div',{class:'row-inline'},h('div',{style:'max-width:260px'},h('label',{for:'pArt',text:'Dije o dibujo (nail art), precio c/u'}),art)),
+    h('h3',{text:'Horarios de trabajo',style:'margin:6px 0 4px'}),
+    h('p',{class:'gc-help',text:'Son las horas de inicio que ve la clienta. El recargo se suma al precio (por ejemplo 7 a. m. y 7 p. m.). Una hora solo se ofrece si el servicio cabe antes de la siguiente cita.'}),
+    h('div',{class:'hr-list'},hrRows),
+    h('div',{class:'acts',style:'margin:8px 0 18px'},addHr),
+    h('h3',{text:'Servicios',style:'margin:6px 0 8px'}),
     h('div',{class:'svc-head'},h('span',{text:'Servicio'}),h('span',{text:'Precio'}),h('span',{text:'Duración'}),h('span',{text:'Grupo'}),h('span',{text:''}),h('span',{text:''})),
     h('div',{class:'svc-list'},rows),
     h('div',{class:'acts',style:'margin-top:14px'},add,rst));
@@ -1091,7 +1113,7 @@ function openCitaForm(cita,preset){
   var fArt=h('input',{type:'number',id:'fArt',min:'0',step:'1',value:String(c.arte||0)});
   var lastAuto=null;
   function autoPrice(){
-    var s=svcObj(fSvc.value),v=((s&&+s.p)||0)+(+fArt.value||0)*(+state.config.nailArt||0);
+    var s=svcObj(fSvc.value),v=((s&&+s.p)||0)+(+fArt.value||0)*(+state.config.nailArt||0)+recargo(fTime.value);
     if(fPrice.value===''||+fPrice.value===lastAuto){fPrice.value=v>0?String(v):'';}
     lastAuto=v>0?v:null;
   }
@@ -1115,6 +1137,8 @@ function openCitaForm(cita,preset){
     var s=svcObj(fSvc.value);if(s)fDur.value=String(s.d);toggleForma();autoPrice();refreshConflict();
   });
   fArt.addEventListener('change',autoPrice);
+  fTime.addEventListener('change',autoPrice);
+  if(isNew&&!c.precio)autoPrice();
   [fDur,fDate,fTime].forEach(function(x){x.addEventListener('change',refreshConflict)});
   fName.addEventListener('change',function(){
     var m=state.clientes.filter(function(x){return norm(x.nombre)===norm(fName.value)})[0];

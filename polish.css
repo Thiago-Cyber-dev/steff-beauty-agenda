@@ -168,3 +168,6 @@ img{max-width:100%}
 @media (min-width:1280px){
   .app,.foot{max-width:1240px}
 }
+
+.slots{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+@media (max-width:600px){.slots{grid-template-columns:repeat(2,minmax(0,1fr))}}

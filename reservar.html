@@ -180,12 +180,17 @@ function freeSlots(date,dur){
   if(date<ymd(now))return res;
   var minStart=date===ymd(now)?now.getHours()*60+now.getMinutes()+120:0;
   var busy=(av.ocupado||[]).filter(function(o){return o.f===date});
-  for(var m=av.inicio;m<av.fin;m+=30){
-    if(m<minStart)continue;
-    var e=m+dur;
-    if(busy.some(function(o){return m<o.h&&o.d<e}))continue;
-    res.push(m);
-  }
+  var starts=[];
+  if(av.horas&&av.horas.length){
+    av.horas.forEach(function(x){var p=String(x.h).split(':');starts.push({m:(+p[0])*60+(+p[1]||0),x:+x.x||0})});
+    starts.sort(function(a,b){return a.m-b.m});
+  }else for(var k=av.inicio;k<av.fin;k+=30)starts.push({m:k,x:0});
+  starts.forEach(function(st){
+    var m=st.m,e=m+dur;
+    if(m<minStart)return;
+    if(busy.some(function(o){return m<o.h&&o.d<e}))return;
+    res.push(st);
+  });
   return res;
 }
 function drawSlots(){
@@ -194,9 +199,11 @@ function drawSlots(){
   if(!av||!s||!d){$('slotsHint').textContent='Elige un día para ver los horarios libres.';return}
   var list=freeSlots(d,s.d);
   if(!list.length){$('slotsHint').textContent='No quedan horarios libres ese día. Prueba con otro día o escríbenos por WhatsApp.';return}
-  $('slotsHint').textContent='Duración aproximada: '+s.d+' min.';
-  list.forEach(function(m){
-    var b=document.createElement('button');b.type='button';b.className='slot';b.setAttribute('role','radio');b.setAttribute('aria-checked','false');b.textContent=fmt12(m);
+  var ext=list.filter(function(st){return st.x>0})[0];
+  $('slotsHint').textContent='Duración aproximada: '+s.d+' min.'+(ext?' Las horas marcadas con + tienen un recargo de '+money(ext.x)+'.':'');
+  list.forEach(function(st){
+    var m=st.m;
+    var b=document.createElement('button');b.type='button';b.className='slot';b.setAttribute('role','radio');b.setAttribute('aria-checked','false');b.textContent=fmt12(m)+(st.x?' +'+money(st.x):'');
     b.addEventListener('click',function(){
       pick=m;[].forEach.call(box.children,function(x){x.setAttribute('aria-checked',String(x===b))});$('send').disabled=false;
     });
