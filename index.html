@@ -131,6 +131,8 @@ textarea{resize:vertical;min-height:70px}
 .ok-box{grid-column:1/-1;background:var(--ok-bg);color:var(--ok);border-radius:10px;padding:8px 12px;font-size:.88rem;font-weight:500}
 .form-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
 .form-actions .spacer{margin-right:auto}
+.foot{max-width:1180px;margin:0 auto;padding:0 16px 48px;display:flex;gap:10px;flex-wrap:wrap}
+.foot label{cursor:pointer}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:.9rem;z-index:30;max-width:90vw}
 .toast[hidden]{display:none}
 .stack{display:flex;flex-direction:column;gap:20px;min-width:0}
@@ -193,6 +195,7 @@ textarea{resize:vertical;min-height:70px}
     <button class="btn small" id="btnGateOut" type="button" hidden>Usar otra cuenta</button>
   </div>
 </div>
+<footer class="foot"><button class="btn small" id="btnBackup" type="button">Descargar copia de seguridad</button><label class="btn small" for="fileRestore">Restaurar copia</label><input type="file" id="fileRestore" accept="application/json,.json" hidden></footer>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="config.js"></script>
@@ -268,6 +271,10 @@ function setStatus(){
   var el=document.getElementById('saveState');
   el.className='save-state'+(store.mode==='nube'?'':' local');
   var txt={nube:'Guardado en la nube',local:'Solo en este navegador',cargando:'Cargando…'}[store.mode];
+  if(store.mode==='nube'){
+    if(store.writing)txt=navigator.onLine?'Guardando…':'Sin conexión: se guardará al volver';
+    else if(store.last)txt='Guardado en la nube · '+store.last;
+  }
   el.lastChild.textContent=txt;
 }
 function localLoad(){
@@ -275,20 +282,24 @@ function localLoad(){
   return clean();
 }
 function localSave(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){}}
+function nowTxt(){var d=new Date();return fmt12(d.getHours()*60+d.getMinutes())}
 function save(){
+  localSave();
   if(store.mode==='nube'&&store.doc){
     if(store.writing){store.dirty=true;return}
-    store.writing=true;
+    store.writing=true;setStatus();
     var payload=JSON.parse(JSON.stringify(state));
     Promise.resolve(store.doc.set(payload)).then(function(){
-      store.writing=false;
+      store.writing=false;store.last=nowTxt();setStatus();
       if(store.dirty){store.dirty=false;save();}
-    }).catch(function(){
-      store.writing=false;store.mode='local';localSave();setStatus();
-      toast('No se pudo guardar en la nube. Quedó en este navegador.');
+    }).catch(function(e){
+      store.writing=false;store.dirty=false;setStatus();
+      toast('No se pudo guardar en la nube ('+((e&&e.code)||'error')+'). Hay copia en este dispositivo: descarga una copia de seguridad.');
     });
-  }else localSave();
+  }
 }
+window.addEventListener('beforeunload',function(e){if(store.writing){e.preventDefault();e.returnValue=''}});
+window.addEventListener('online',setStatus);window.addEventListener('offline',setStatus);
 function applyRemote(snap){
   var d=snap;
   if(snap&&typeof snap.data==='function')d=snap.data();
@@ -355,6 +366,7 @@ function initStore(){
       firebase.initializeApp(c);
       fb.auth=firebase.auth();
       var db=firebase.firestore();
+      try{db.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
       fb.auth.onAuthStateChanged(function(user){
         if(fb.unsub){fb.unsub();fb.unsub=null}
         if(!user){store.mode='cargando';store.loaded=false;state=clean();setStatus();showGate('Entra con tu cuenta de Google para ver la agenda.');return}
@@ -1038,6 +1050,28 @@ function clearExamples(){
   commit('Ejemplos borrados');
 }
 
+document.getElementById('btnBackup').addEventListener('click',function(){
+  try{
+    var blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='steff-beauty-agenda-'+todayStr()+'.json';document.body.append(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},2000);toast('Copia descargada');
+  }catch(e){toast('No se pudo descargar la copia')}
+});
+document.getElementById('fileRestore').addEventListener('change',function(e){
+  var f=e.target.files[0];e.target.value='';if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    var d;try{d=JSON.parse(r.result)}catch(x){toast('El archivo no es una copia válida');return}
+    if(!d||!Array.isArray(d.citas)||!Array.isArray(d.clientes)){toast('El archivo no es una copia válida');return}
+    modal('Restaurar copia',h('div',{},
+      h('p',{style:'margin:0 0 14px',text:'La copia tiene '+d.citas.length+' citas y '+d.clientes.length+' clientes. Reemplazará lo que hay ahora en la agenda.'}),
+      h('div',{class:'form-actions'},
+        h('button',{class:'btn',type:'button',onclick:closeModal,text:'Cancelar'}),
+        h('button',{class:'btn primary',type:'button',onclick:function(){state=clean(d);closeModal();commit('Copia restaurada')},text:'Restaurar'}))));
+  };
+  r.readAsText(f);
+});
 document.getElementById('btnNew').addEventListener('click',function(){openCitaForm(null,{fecha:ui.sel})});
 setStatus();render();initStore();
 })();
