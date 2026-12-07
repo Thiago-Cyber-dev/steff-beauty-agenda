@@ -89,11 +89,11 @@ textarea{min-height:76px;resize:vertical}
         <div class="cards" id="cards" hidden></div>
         <div class="forma" id="maqBox" hidden>
           <span class="lbl">Algunos de nuestros maquillajes</span>
-          <div class="gal"><img src="img/maquillaje/1.jpg" alt="Maquillaje con sombras verdes y rubor rosado" loading="lazy"><img src="img/maquillaje/2.jpg" alt="Maquillaje con sombras azules y moradas" loading="lazy"><img src="img/maquillaje/3.jpg" alt="Maquillaje dorado con rubor rosado" loading="lazy"></div>
+          <div class="gal"><img data-slot="maq1" src="img/maquillaje/1.jpg" alt="Maquillaje con sombras verdes y rubor rosado" loading="lazy"><img data-slot="maq2" src="img/maquillaje/2.jpg" alt="Maquillaje con sombras azules y moradas" loading="lazy"><img data-slot="maq3" src="img/maquillaje/3.jpg" alt="Maquillaje dorado con rubor rosado" loading="lazy"></div>
         </div>
         <div class="forma" id="formaBox" hidden>
           <span class="lbl">Forma de uña (opcional)</span>
-          <img src="img/formas.jpg" alt="Formas de uña: ballerina, coffin, cuadrada y stiletto" loading="lazy">
+          <img data-slot="formas" src="img/formas.jpg" alt="Formas de uña: ballerina, coffin, cuadrada y stiletto" loading="lazy">
           <div class="cats" id="formas" role="radiogroup" aria-label="Forma de uña"></div>
         </div></div>
       <h2 class="step">Día y hora</h2>
@@ -166,7 +166,25 @@ var IMGS={'Semipermanente':'img/unas/semipermanente.jpg','Base rubber + Semiperm
   'Retoque de acrílico':'img/unas/acrilicas.jpg','Retoque de poly gel':'img/unas/polygel.jpg','Soft gel cualquier largo':'img/unas/softgel.jpg','Retoque de soft gel':'img/unas/softgel.jpg',
   'Dual + builder gel':'img/unas/dualbuilder.jpg','Lifting de pestañas':'img/pestanas/lifting.jpg','Laminado de cejas + sombreado de henna':'img/cejas/laminado.jpg',
   'Aura':'img/pestanas/aura.jpg','Hawaiano':'img/pestanas/hawaiano.jpg','Griego':'img/pestanas/griego.jpg','Wispy':'img/pestanas/wispy.jpg','Megavolumen':'img/pestanas/megavolumen.jpg','Egipcio':'img/pestanas/egipcio.jpg'};
-function imgOf(x){return x.i||IMGS[x.n]||''}
+var custom={};
+function okSrc(i){return typeof i==='string'&&(i.indexOf('data:image/jpeg;base64,')===0||/^img\/[\w\/.-]+$/.test(i))}
+function loadFoto(id,cb){
+  if(!id||custom[id]!==undefined)return;custom[id]=null;
+  db.collection('fotos').doc(id).get().then(function(d){
+    var u=d.exists&&d.data().d;
+    if(typeof u==='string'&&u.indexOf('data:image/jpeg;base64,')===0){custom[id]=u;if(cb)cb()}
+  }).catch(function(){});
+}
+function imgOf(x){return (x.fi&&custom[x.fi])||x.i||IMGS[x.n]||''}
+var SLOTS={maq1:'maqBox',maq2:'maqBox',maq3:'maqBox',formas:'formaBox'};
+function applyFotos(){
+  var f=(av&&av.fotos)||{};
+  Object.keys(f).forEach(function(k){
+    if(!SLOTS[k])return;
+    loadFoto(f[k],function(){var el=document.querySelector('[data-slot="'+k+'"]');if(el)el.src=custom[f[k]]});
+    if(custom[f[k]]){var el=document.querySelector('[data-slot="'+k+'"]');if(el)el.src=custom[f[k]]}
+  });
+}
 var cat=null,forma='';
 ['Ballerina','Coffin','Cuadrada','Stiletto'].forEach(function(f){
   var b=document.createElement('button');b.type='button';b.className='cat';b.textContent=f;b.setAttribute('role','radio');b.setAttribute('aria-checked','false');
@@ -200,9 +218,11 @@ function drawMenu(){
   var items=(av.servicios||[]).filter(function(x){return (x.g||'Servicios')===cat});
   cb.hidden=!items.length;
   if(!items.length)return;
-  var okImg=function(x){var i=imgOf(x);return i&&/^img\/[\w\/.-]+$/.test(i)};
+  items.forEach(function(x){if(x.fi)loadFoto(x.fi,drawMenu)});
+  var okImg=function(x){return okSrc(imgOf(x))};
   var hasImg=items.every(okImg);
   cb.className='cards'+(hasImg?'':' menu');
+  applyFotos();
   var fb=$('formaBox');if(fb)fb.hidden=cat!=='Uñas';var mb=$('maqBox');if(mb)mb.hidden=cat!=='Maquillaje';
   var t=document.createElement('p');t.className='cards-t';t.textContent=hasImg?'Toca el diseño que quieres':'Toca el servicio que quieres';cb.append(t);
   items.forEach(function(x){

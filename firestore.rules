@@ -28,6 +28,14 @@ service cloud.firestore {
       allow read, write: if esDueno();
     }
 
+    // Fotos que la dueña sube desde la agenda (servicios, galería): las clientas las ven, solo ustedes las cambian.
+    match /fotos/{id} {
+      allow read: if true;
+      allow write: if esDueno() && request.resource.data.keys().hasOnly(['d'])
+        && request.resource.data.d is string && request.resource.data.d.size() < 400000;
+      allow delete: if esDueno();
+    }
+
     // Solicitudes de cita: cualquiera puede CREAR una, nadie salvo las dueñas puede leer, cambiar o borrar.
     match /solicitudes/{id} {
       allow create: if request.resource.data.keys().hasOnly(['nombre','telefono','servicio','fecha','hora','notas','imagenes','estado','creada'])
