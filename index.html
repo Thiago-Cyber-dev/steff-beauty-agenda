@@ -251,7 +251,7 @@ function h(tag,props){
 /* ---------- estado y almacenamiento ---------- */
 var state={citas:[],clientes:[],config:cfg({})};
 var ui={rtipo:'dia',rdate:addDays(todayStr(),1),tab:'calendario',month:firstOfMonth(new Date()),sel:todayStr(),filter:'proximas',q:'',cq:''};
-var store={mode:'cargando',doc:null,writing:false,dirty:false,loaded:false};
+var store={solicitudes:[],mode:'cargando',doc:null,writing:false,dirty:false,loaded:false};
 var LS_KEY='steff-beauty-agenda-v1';
 
 function cfg(c){
@@ -305,7 +305,7 @@ function applyRemote(snap){
   if(snap&&typeof snap.data==='function')d=snap.data();
   state=clean(d);
   store.loaded=true;store.mode='nube';
-  setStatus();render();
+  setStatus();render();schedulePublish();
   if(state.config.gcalOn&&!gc.timer&&getToken())scheduleSync();
 }
 function goLocal(){
@@ -314,7 +314,7 @@ function goLocal(){
 
 /* ---------- Firebase (inicio de sesión y base de datos) ---------- */
 var APP=window.STEFF_CONFIG||{};
-var fb={auth:null,unsub:null};
+var fb={auth:null,unsub:null,unsubSol:null,db:null};
 var FB_VER='10.12.2';
 function loadScript(src){
   return new Promise(function(ok,fail){var e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=function(){fail(new Error('No cargó '+src))};document.head.append(e)});
@@ -343,6 +343,8 @@ function googleSignIn(){
 }
 function signOut(){
   if(fb.unsub){fb.unsub();fb.unsub=null}
+  if(fb.unsubSol){fb.unsubSol();fb.unsubSol=null}
+  store.solicitudes=[];
   clearToken();store.doc=null;store.loaded=false;
   if(fb.auth)fb.auth.signOut();
 }
@@ -366,13 +368,19 @@ function initStore(){
       firebase.initializeApp(c);
       fb.auth=firebase.auth();
       var db=firebase.firestore();
+      fb.db=db;
       try{db.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
       fb.auth.onAuthStateChanged(function(user){
         if(fb.unsub){fb.unsub();fb.unsub=null}
+        if(fb.unsubSol){fb.unsubSol();fb.unsubSol=null}
         if(!user){store.mode='cargando';store.loaded=false;state=clean();setStatus();showGate('Entra con tu cuenta de Google para ver la agenda.');return}
         hideGate();
         store.doc=db.collection('agenda').doc('main');
         store.timer=setTimeout(function(){if(!store.loaded)showGate('Tarda mucho en cargar. Revisa tu conexión y recarga la página.',true)},15000);
+        fb.unsubSol=db.collection('solicitudes').onSnapshot(function(q){
+          store.solicitudes=q.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return (a.fecha+a.hora)<(b.fecha+b.hora)?-1:1});
+          render();schedulePublish();
+        },function(){store.solicitudes=[]});
         fb.unsub=store.doc.onSnapshot(function(snap){clearTimeout(store.timer);hideGate();applyRemote(snap.exists?snap.data():null)},function(err){
           clearTimeout(store.timer);
           showGate(err&&err.code==='permission-denied'?'Esta cuenta ('+(user.email||'')+') no tiene acceso a la agenda. Entra con la cuenta autorizada.':'No se pudo abrir la agenda ('+(err&&err.code||'error')+').',true);
@@ -381,7 +389,7 @@ function initStore(){
     }).catch(function(){showGate('No se pudo cargar el inicio de sesión. Revisa tu conexión y recarga.',true)});
 }
 function commit(msg){
-  render();save();scheduleSync();
+  render();save();scheduleSync();schedulePublish();
   if(msg)toast(msg);
 }
 var toastTimer;
@@ -414,6 +422,7 @@ function saldo(c){var p=+c.precio||0;return Math.max(0,p-(c.abonoOk?abonoMonto(c
 function abonoTxt(c){return c.abonoOk?'Abono de '+money(abonoMonto(c))+' recibido, ¡gracias!':'Para dejar tu cita confirmada falta el abono de '+money(abonoMonto(c))+'.'}
 function msgFor(c,tipo){
   var cl=clientOf(c),n=cl.nombre.split(' ')[0];
+  if(tipo==='confirmar')return 'Hola '+n+' 🎀, recibimos tu solicitud de cita en Steff Beauty Studio: '+c.servicio+', el '+fmtLong(c.fecha).toLowerCase()+' a las '+fmt12(toMin(c.hora))+'. '+abonoTxt(c)+' Cuando lo recibamos, queda confirmada.';
   if(tipo==='min30')return 'Hola '+n+' 🎀, tu cita en Steff Beauty Studio es en 30 minutos (a las '+fmt12(toMin(c.hora))+'). Te esperamos en Vista Hermosa, studio privado.';
   return 'Hola '+n+', te escribimos de Steff Beauty Studio 🎀. Te recordamos tu cita de mañana, '+fmtLong(c.fecha).toLowerCase()+', a las '+fmt12(toMin(c.hora))+' en Vista Hermosa (studio privado). '+abonoTxt(c)+' ¿Nos confirmas, por favor?';
 }
@@ -449,6 +458,7 @@ function stat(l,v,s){return h('div',{class:'stat'},h('span',{text:l}),h('strong'
 
 function renderTabs(){
   var tabs=[['calendario','Calendario'],['recordatorios','Recordatorios'],['citas','Todas las citas'],['clientes','Clientes ('+state.clientes.length+')']];
+  if(fb.db)tabs.splice(1,0,['solicitudes','Solicitudes ('+(store.solicitudes||[]).length+')']);
   document.getElementById('tabs').replaceChildren.apply(document.getElementById('tabs'),tabs.map(function(t){
     return h('button',{class:'tab',role:'tab',type:'button','aria-selected':String(ui.tab===t[0]),onclick:function(){ui.tab=t[0];render()},text:t[1]});
   }));
@@ -457,6 +467,7 @@ function renderView(){
   var v=document.getElementById('view');
   if(!store.loaded){v.replaceChildren(h('div',{class:'empty',text:'Cargando la agenda…'}));return}
   if(ui.tab==='calendario')v.replaceChildren(viewCalendar());
+  else if(ui.tab==='solicitudes')v.replaceChildren(viewSolicitudes());
   else if(ui.tab==='recordatorios')v.replaceChildren(viewRecordatorios());
   else if(ui.tab==='citas')v.replaceChildren(viewCitas());
   else v.replaceChildren(viewClientes());
@@ -584,13 +595,21 @@ function setEstado(id,est){
 /* Recordatorios */
 function activeOn(day){return citasOf(day).filter(function(c){return c.estado==='pendiente'||c.estado==='confirmada'})}
 function renderBanner(){
-  var b=document.getElementById('banner');
+  var b=document.getElementById('banner'),items=[];
   if(!store.loaded){b.replaceChildren();return}
+  var sols=(store.solicitudes||[]).length;
+  if(sols&&ui.tab!=='solicitudes'){
+    items.push(h('div',{class:'banner',role:'status'},
+      h('strong',{text:sols===1?'Tienes 1 solicitud de cita nueva.':'Tienes '+sols+' solicitudes de cita nuevas.'}),
+      h('button',{class:'btn small primary',type:'button',onclick:function(){ui.tab='solicitudes';render()},text:'Revisar solicitudes'})));
+  }
   var tm=addDays(todayStr(),1),list=activeOn(tm),falta=list.filter(function(c){return !c.recordado});
-  if(!falta.length||ui.tab==='recordatorios'){b.replaceChildren();return}
-  b.replaceChildren(h('div',{class:'banner',role:'status'},
-    h('strong',{text:'Mañana tienes '+list.length+(list.length===1?' cita':' citas')+'. Faltan '+falta.length+' por recordar.'}),
-    h('button',{class:'btn small primary',type:'button',onclick:function(){ui.rdate=tm;ui.tab='recordatorios';render()},text:'Enviar recordatorios'})));
+  if(falta.length&&ui.tab!=='recordatorios'){
+    items.push(h('div',{class:'banner',role:'status'},
+      h('strong',{text:'Mañana tienes '+list.length+(list.length===1?' cita':' citas')+'. Faltan '+falta.length+' por recordar.'}),
+      h('button',{class:'btn small primary',type:'button',onclick:function(){ui.rdate=tm;ui.tab='recordatorios';render()},text:'Enviar recordatorios'})));
+  }
+  b.replaceChildren.apply(b,items);
 }
 function summaryText(day){
   var list=activeOn(day);
@@ -791,6 +810,88 @@ function gcalPanel(){
       h('div',{},h('label',{for:'gcEmail',text:'Invitar a este correo'}),eIn)),
     h('div',{class:'acts'},btn,re,on&&getToken()?h('button',{class:'btn',type:'button',onclick:function(){scheduleSync(true)},text:'Sincronizar ahora'}):null),
     h('p',{class:'gc-status',id:'gcStatus',role:'status',text:ui.gcs||(on?(getToken()?'Activo':'Falta reconectar'):'Sin conectar')}));
+}
+
+
+/* Solicitudes de clientas y página pública de reservas */
+function svcByName(n){return SERVICES.filter(function(x){return x.n===n})[0]||{n:n||'Otro servicio',d:60}}
+var pub={timer:null,last:''};
+function schedulePublish(){
+  if(!fb.db||store.mode!=='nube')return;
+  clearTimeout(pub.timer);pub.timer=setTimeout(publishDisponibilidad,2000);
+}
+function publishDisponibilidad(){
+  if(!fb.db||store.mode!=='nube')return;
+  var t=todayStr(),occ=[];
+  state.citas.forEach(function(c){
+    if(c.ejemplo||c.fecha<t||!(c.estado==='pendiente'||c.estado==='confirmada'))return;
+    occ.push({f:c.fecha,d:toMin(c.hora),h:toMin(c.hora)+c.duracion});
+  });
+  (store.solicitudes||[]).forEach(function(x){
+    if(!x.fecha||!x.hora||x.fecha<t)return;
+    occ.push({f:x.fecha,d:toMin(x.hora),h:toMin(x.hora)+svcByName(x.servicio).d});
+  });
+  var data={ocupado:occ,servicios:SERVICES.map(function(x){return {n:x.n,d:x.d}}),contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
+  var sig=JSON.stringify(data);if(sig===pub.last)return;
+  pub.last=sig;data.actualizada=new Date().toISOString();
+  fb.db.collection('publico').doc('disponibilidad').set(data).catch(function(){pub.last=''});
+}
+function publicUrl(){return location.href.replace(/[#?].*$/,'').replace(/[^\/]*$/,'')+'reservar.html'}
+function aceptarSolicitud(x){
+  var name=String(x.nombre||'').trim();
+  var client=state.clientes.filter(function(k){return norm(k.nombre)===norm(name)})[0];
+  if(!client){client={id:uid(),nombre:name,telefono:x.telefono||'',notas:''};state.clientes.push(client)}
+  else if(x.telefono&&!client.telefono)client.telefono=x.telefono;
+  var sv=svcByName(x.servicio);
+  var c={id:uid(),clienteId:client.id,servicio:sv.n,duracion:sv.d,fecha:x.fecha,hora:x.hora,precio:0,abono:ABONO,abonoOk:false,forma:'',
+    notas:x.notas||'',estado:'pendiente',historial:[],creada:new Date().toISOString(),origen:'web'};
+  state.citas.push(c);
+  var wa=waLink(c,'confirmar');
+  if(wa)window.open(wa,'_blank','noopener');
+  fb.db.collection('solicitudes').doc(x.id).delete().catch(function(){toast('No se pudo borrar la solicitud. Intenta de nuevo.')});
+  ui.sel=c.fecha;ui.month=firstOfMonth(parseYmd(c.fecha));
+  commit('Cita agendada. Falta el abono.');
+}
+function rechazarSolicitud(x){
+  fb.db.collection('solicitudes').doc(x.id).delete().then(function(){toast('Solicitud rechazada')}).catch(function(){toast('No se pudo borrar la solicitud.')});
+}
+function viewSolicitudes(){
+  var url=publicUrl();
+  var urlIn=h('input',{type:'text',id:'pubUrl',readonly:true,value:url,'aria-label':'Enlace para clientas'});
+  var cpy=h('button',{class:'btn',type:'button',onclick:function(){
+    try{navigator.clipboard.writeText(url).then(function(){toast('Enlace copiado')},function(){urlIn.select();toast('Selecciona y copia el enlace')})}catch(e){urlIn.select();toast('Selecciona y copia el enlace')}
+  },text:'Copiar enlace'});
+  var tel=h('input',{type:'tel',id:'pubTel',value:state.config.contactoPublico||'',placeholder:'Ej. 300 123 4567',
+    onchange:function(e){state.config.contactoPublico=e.target.value.trim();save();schedulePublish();toast('Guardado')}});
+  var info=h('section',{class:'panel','aria-label':'Enlace para clientas'},
+    h('div',{class:'day-head'},h('h2',{text:'Enlace para tus clientas'})),
+    h('p',{class:'gc-help',text:'Tus clientas piden una cita desde este enlace y eligen entre los horarios libres. No pueden ver las citas de otras personas ni cambiar o borrar nada: cada solicitud la revisas y la aceptas tú.'}),
+    h('div',{class:'row-inline'},h('div',{style:'flex:2 1 260px'},h('label',{for:'pubUrl',text:'Enlace de reservas'}),urlIn),
+      h('div',{},h('label',{for:'pubTel',text:'WhatsApp del estudio (lo ven las clientas)'}),tel)),
+    h('div',{class:'acts'},cpy));
+  var list=store.solicitudes||[];
+  var rows=list.length?list.map(function(x){
+    var sv=svcByName(x.servicio),cf=conflicts(x.fecha,x.hora,sv.d,'');
+    var armed=false;
+    var rej=h('button',{class:'btn small danger',type:'button',onclick:function(){
+      if(!armed){armed=true;rej.classList.add('armed');rej.textContent='Confirmar rechazo';return}
+      rechazarSolicitud(x);
+    },text:'Rechazar'});
+    var digits=digitsOf(x.telefono);
+    return h('article',{class:'cita st-pendiente'},
+      h('div',{class:'c-time'},h('strong',{text:fmt12(toMin(x.hora))}),h('span',{text:sv.d+' min'})),
+      h('div',{},
+        h('p',{class:'c-name',text:x.nombre}),
+        h('p',{class:'c-meta',text:fmtLong(x.fecha)+' · '+sv.n+(x.telefono?' · '+x.telefono:'')}),
+        x.notas?h('p',{class:'c-note',text:x.notas}):null,
+        cf.length?h('div',{class:'chips'},h('span',{class:'chip cancelada',text:'Se cruza con '+cf.map(function(c){return clientOf(c).nombre}).join(', ')})):null,
+        h('div',{class:'acts'},
+          h('button',{class:'btn small primary',type:'button',onclick:function(){aceptarSolicitud(x)},text:'Aceptar y pedir abono'}),
+          rej,
+          digits.length>=8?h('a',{class:'btn small',href:'https://wa.me/'+digits,target:'_blank',rel:'noopener',text:'WhatsApp'}):null)));
+  }):[h('div',{class:'empty'},h('p',{text:'No hay solicitudes nuevas.'}))];
+  return h('div',{class:'split'},h('div',{class:'stack'},info),
+    h('section',{class:'panel','aria-label':'Solicitudes'},h('div',{class:'day-head'},h('h2',{text:'Solicitudes nuevas'})),h('div',{class:'list'},rows)));
 }
 
 /* Todas las citas */

@@ -34,7 +34,13 @@ La agenda crea los eventos en el Google Calendar de quien tenga la sesión abier
 
 El permiso de Calendar dura aproximadamente una hora por sesión: si aparece **Reconectar**, púlsalo y listo.
 
-## 4. En el celular
+## 4. Reservas de las clientas
+
+La página `reservar.html` es el enlace que compartes con tus clientas (por ejemplo en la bio de Instagram). Ahí piden una cita y eligen entre los horarios libres. No ven los datos de nadie más y no pueden cambiar ni borrar citas: cada solicitud aparece en la pestaña **Solicitudes** de la agenda y la aceptas tú. Al aceptarla se crea la cita y se abre WhatsApp para pedir el abono.
+
+Las reglas de `firestore.rules` ya incluyen este permiso (cualquiera puede crear una solicitud, solo las dueñas pueden leerla). Vuelve a pegarlas en Firestore → Reglas.
+
+## 5. En el celular
 
 Abre la dirección en Chrome o Safari y elige **Añadir a la pantalla de inicio**. Los avisos de Google Calendar le llegan por la app de Calendar del celular.
 

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#d4467f">
+<title>Reserva tu cita · Steff Beauty Studio</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Una sola columna: encabezado de marca, formulario en pasos y confirmación. */
+  --bg:#fff4f7; --surface:#ffffff; --ink:#1d1418; --muted:#7d6670; --line:#f3dce4;
+  --accent:#d4467f; --accent-ink:#ffffff; --soft:#fde4ec; --ok:#1b7f5d; --ok-bg:#e1f4ec; --bad:#b0392f; --bad-bg:#fbe5e2;
+  --font-display:'Bricolage Grotesque','Trebuchet MS',system-ui,sans-serif;
+  --font-body:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#141013;--surface:#1f171b;--ink:#fbeef3;--muted:#b9a0aa;--line:#3a2831;--accent:#ff7fae;--accent-ink:#2b0a18;--soft:#321f28;--ok:#52d6a4;--ok-bg:#16352b;--bad:#ff8b80;--bad-bg:#3d1b19;color-scheme:dark}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.45;min-height:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 56px}
+header{display:flex;align-items:center;gap:12px;padding:8px 0 18px}
+header svg{width:46px;height:32px;flex:none}
+h1{font-family:var(--font-display);font-size:1.6rem;line-height:1.05;margin:0}
+header p{margin:4px 0 0;color:var(--muted);font-size:.9rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+form{display:flex;flex-direction:column;gap:14px}
+label,.lbl{display:block;font-size:.88rem;font-weight:600;margin-bottom:4px}
+input[type=text],input[type=tel],input[type=date],select,textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-width:0}
+textarea{min-height:76px;resize:vertical}
+.hint{font-size:.82rem;color:var(--muted);margin-top:4px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.slot{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 6px;font-weight:600;font-size:.9rem;cursor:pointer}
+.slot:hover{border-color:var(--accent)}
+.slot[aria-checked="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.note{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:.9rem}
+.msg{border-radius:10px;padding:10px 12px;font-size:.9rem;font-weight:500}
+.msg.err{background:var(--bad-bg);color:var(--bad)}
+.msg.ok{background:var(--ok-bg);color:var(--ok)}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:12px 18px;font-weight:600;cursor:pointer;text-decoration:none;text-align:center;display:inline-block}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.done{text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
+.done h2{font-family:var(--font-display);margin:0}
+.done dl{margin:0;text-align:left;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+.done dt{color:var(--muted)}
+.done dd{margin:0;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg viewBox="0 0 46 32" aria-hidden="true"><path d="M23 16C17 3 3 1 3 10c0 10 14 11 20 6z" fill="var(--accent)"/><path d="M23 16C29 3 43 1 43 10c0 10-14 11-20 6z" fill="var(--accent)"/><path d="M23 16C18 22 12 30 9 30c6-3 11-8 14-14zM23 16c5 6 11 14 14 14-6-3-11-8-14-14z" fill="var(--accent)" opacity=".8"/><rect x="19" y="11" width="8" height="10" rx="3" fill="var(--ink)" opacity=".85"/></svg>
+    <div><h1>Steff Beauty Studio</h1><p>Reserva tu cita · Vista Hermosa, Bogotá</p></div>
+  </header>
+
+  <section class="card" id="formCard">
+    <div class="msg err" id="loadErr" hidden></div>
+    <form id="form" novalidate>
+      <div><label for="nombre">Tu nombre</label><input type="text" id="nombre" autocomplete="name" maxlength="80" required></div>
+      <div><label for="tel">Tu WhatsApp</label><input type="tel" id="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 300 123 4567" required>
+        <div class="hint">Por aquí te confirmamos la cita.</div></div>
+      <div><label for="svc">Servicio</label><select id="svc"></select></div>
+      <div><label for="fecha">Día</label><input type="date" id="fecha" required></div>
+      <div><span class="lbl" id="slotsLbl">Hora disponible</span>
+        <div class="slots" id="slots" role="radiogroup" aria-labelledby="slotsLbl"></div>
+        <div class="hint" id="slotsHint">Elige un día para ver los horarios libres.</div></div>
+      <div><label for="notas">Notas (opcional)</label><textarea id="notas" maxlength="300" placeholder="Forma de uña, diseño, referencias…"></textarea></div>
+      <div class="hp" aria-hidden="true"><label for="web">No llenar</label><input type="text" id="web" tabindex="-1" autocomplete="off"></div>
+      <div class="note" id="abonoNote">Tu cita queda <strong>pendiente</strong> hasta que te confirmemos por WhatsApp. Para confirmarla se pide un abono de <strong id="abonoVal">$20.000</strong>, que se descuenta del valor del servicio.</div>
+      <div class="msg err" id="formErr" hidden></div>
+      <button class="btn" id="send" type="submit" disabled>Pedir mi cita</button>
+      <div class="hint">Para cambiar o cancelar una cita ya agendada, escríbenos por WhatsApp.</div>
+    </form>
+  </section>
+
+  <section class="card done" id="doneCard" hidden>
+    <h2>¡Solicitud enviada!</h2>
+    <dl id="doneList"></dl>
+    <p class="note" style="margin:0">Te escribiremos por WhatsApp para confirmar tu cita y pedirte el abono.</p>
+    <a class="btn" id="waBtn" href="#" target="_blank" rel="noopener" hidden>Escribir por WhatsApp</a>
+    <button class="btn ghost" id="again" type="button">Pedir otra cita</button>
+  </section>
+</div>
+
+<script src="config.js"></script>
+<script>
+(function(){
+'use strict';
+var C=window.STEFF_CONFIG||{};
+var av=null,pick=null,db=null,sending=false;
+function $(i){return document.getElementById(i)}
+function pad(n){return String(n).padStart(2,'0')}
+function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parse(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
+function fmt12(m){var h=Math.floor(m/60);return (h%12||12)+':'+pad(m%60)+(h>=12?' p. m.':' a. m.')}
+function hhmm(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
+function longDate(s){var t=parse(s).toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'});return t.charAt(0).toUpperCase()+t.slice(1)}
+function money(n){return '$'+Math.round(n).toLocaleString('es-CO')}
+function showErr(id,t){var e=$(id);e.textContent=t;e.hidden=!t}
+
+function loadScript(src){return new Promise(function(ok,no){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){no(new Error(src))};document.head.append(s)})}
+
+function init(){
+  var t=new Date();
+  $('fecha').min=ymd(t);
+  var mx=new Date(t);mx.setDate(mx.getDate()+60);$('fecha').max=ymd(mx);
+  if(!C.firebase||!C.firebase.apiKey){showErr('loadErr','La reserva en línea todavía no está configurada. Escríbenos por WhatsApp.');return}
+  var base='https://www.gstatic.com/firebasejs/10.12.2/';
+  loadScript(base+'firebase-app-compat.js').then(function(){return loadScript(base+'firebase-firestore-compat.js')}).then(function(){
+    firebase.initializeApp(C.firebase);db=firebase.firestore();
+    db.collection('publico').doc('disponibilidad').onSnapshot(function(snap){
+      av=snap.exists?snap.data():null;
+      if(!av){showErr('loadErr','Los horarios todavía no están disponibles. Escríbenos por WhatsApp.');return}
+      showErr('loadErr','');fillServices();drawSlots();
+    },function(){showErr('loadErr','No se pudieron cargar los horarios. Revisa tu conexión y recarga la página.')});
+  }).catch(function(){showErr('loadErr','No se pudo cargar la página de reservas. Revisa tu conexión y recarga.')});
+}
+function fillServices(){
+  var sel=$('svc'),cur=sel.value;sel.replaceChildren();
+  (av.servicios||[]).forEach(function(s){var o=document.createElement('option');o.value=s.n;o.textContent=s.n+' ('+s.d+' min)';sel.append(o)});
+  if(cur)sel.value=cur;
+  $('abonoVal').textContent=money(av.abono||20000);
+}
+function svc(){var n=$('svc').value;return (av&&av.servicios||[]).filter(function(s){return s.n===n})[0]}
+function freeSlots(date,dur){
+  var now=new Date(),res=[];
+  if(date<ymd(now))return res;
+  var minStart=date===ymd(now)?now.getHours()*60+now.getMinutes()+120:0;
+  var busy=(av.ocupado||[]).filter(function(o){return o.f===date});
+  for(var m=av.inicio;m<av.fin;m+=30){
+    if(m<minStart)continue;
+    var e=m+dur;
+    if(busy.some(function(o){return m<o.h&&o.d<e}))continue;
+    res.push(m);
+  }
+  return res;
+}
+function drawSlots(){
+  var box=$('slots');box.replaceChildren();pick=null;$('send').disabled=true;
+  var s=svc(),d=$('fecha').value;
+  if(!av||!s||!d){$('slotsHint').textContent='Elige un día para ver los horarios libres.';return}
+  var list=freeSlots(d,s.d);
+  if(!list.length){$('slotsHint').textContent='No quedan horarios libres ese día. Prueba con otro día o escríbenos por WhatsApp.';return}
+  $('slotsHint').textContent='Duración aproximada: '+s.d+' min.';
+  list.forEach(function(m){
+    var b=document.createElement('button');b.type='button';b.className='slot';b.setAttribute('role','radio');b.setAttribute('aria-checked','false');b.textContent=fmt12(m);
+    b.addEventListener('click',function(){
+      pick=m;[].forEach.call(box.children,function(x){x.setAttribute('aria-checked',String(x===b))});$('send').disabled=false;
+    });
+    box.append(b);
+  });
+}
+$('fecha').addEventListener('change',drawSlots);
+$('svc').addEventListener('change',drawSlots);
+
+$('form').addEventListener('submit',function(e){
+  e.preventDefault();
+  if(sending)return;
+  showErr('formErr','');
+  var nombre=$('nombre').value.trim(),tel=$('tel').value.trim(),s=svc(),d=$('fecha').value;
+  if(nombre.length<2){showErr('formErr','Escribe tu nombre.');return}
+  if(tel.replace(/\D/g,'').length<7){showErr('formErr','Escribe tu número de WhatsApp.');return}
+  if(!s||!d||pick==null){showErr('formErr','Elige el servicio, el día y una hora.');return}
+  if($('web').value){finish(nombre,s,d,pick);return}
+  var log=[];try{log=JSON.parse(localStorage.getItem('steffReq')||'[]').filter(function(t){return Date.now()-t<86400000})}catch(x){}
+  if(log.length>=3){showErr('formErr','Ya enviaste varias solicitudes hoy. Escríbenos por WhatsApp.');return}
+  if(log.length&&Date.now()-log[log.length-1]<60000){showErr('formErr','Espera un minuto antes de enviar otra solicitud.');return}
+  sending=true;$('send').disabled=true;$('send').textContent='Enviando…';
+  db.collection('solicitudes').add({
+    nombre:nombre,telefono:tel,servicio:s.n,fecha:d,hora:hhmm(pick),notas:$('notas').value.trim(),
+    estado:'nueva',creada:firebase.firestore.FieldValue.serverTimestamp()
+  }).then(function(){
+    log.push(Date.now());try{localStorage.setItem('steffReq',JSON.stringify(log))}catch(x){}
+    finish(nombre,s,d,pick);
+  }).catch(function(){
+    showErr('formErr','No se pudo enviar la solicitud. Revisa tu conexión o escríbenos por WhatsApp.');
+  }).then(function(){sending=false;$('send').textContent='Pedir mi cita';$('send').disabled=pick==null});
+});
+function finish(nombre,s,d,m){
+  var dl=$('doneList');dl.replaceChildren();
+  [['Nombre',nombre],['Servicio',s.n],['Día',longDate(d)],['Hora',fmt12(m)]].forEach(function(r){
+    var t=document.createElement('dt'),v=document.createElement('dd');t.textContent=r[0];v.textContent=r[1];dl.append(t,v);
+  });
+  var wa=$('waBtn'),num=av&&av.contacto;
+  if(num&&String(num).length>=8){
+    wa.href='https://wa.me/'+num+'?text='+encodeURIComponent('Hola, acabo de pedir una cita para '+s.n+' el '+longDate(d).toLowerCase()+' a las '+fmt12(m)+'. Mi nombre es '+nombre+'.');
+    wa.hidden=false;
+  }else wa.hidden=true;
+  $('formCard').hidden=true;$('doneCard').hidden=false;window.scrollTo(0,0);
+}
+$('again').addEventListener('click',function(){
+  $('form').reset();pick=null;drawSlots();$('doneCard').hidden=true;$('formCard').hidden=false;
+});
+init();
+})();
+</script>
+</body>
+</html>
