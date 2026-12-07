@@ -410,11 +410,12 @@ function conflicts(fecha,hora,dur,excludeId){
 }
 var ABONO=20000;
 function abonoMonto(c){return c.abono===undefined||c.abono===''?ABONO:(+c.abono||0)}
+function saldo(c){var p=+c.precio||0;return Math.max(0,p-(c.abonoOk?abonoMonto(c):0))}
 function abonoTxt(c){return c.abonoOk?'Abono de '+money(abonoMonto(c))+' recibido, ¡gracias!':'Para dejar tu cita confirmada falta el abono de '+money(abonoMonto(c))+'.'}
 function msgFor(c,tipo){
   var cl=clientOf(c),n=cl.nombre.split(' ')[0];
   if(tipo==='min30')return 'Hola '+n+' 🎀, tu cita en Steff Beauty Studio es en 30 minutos (a las '+fmt12(toMin(c.hora))+'). Te esperamos en Vista Hermosa, studio privado.';
-  return 'Hola '+n+', te escribimos de Steff Beauty Studio 🎀. Te recordamos tu cita de mañana, '+fmtLong(c.fecha).toLowerCase()+', a las '+fmt12(toMin(c.hora))+' en Vista Hermosa (studio privado). '+abonoTxt(c)+' ¿Nos confirmas, por favor?';
+  return 'Hola '+n+', te escribimos de Steff Beauty Studio 🎀. Te recordamos tu cita de mañana, '+fmtLong(c.fecha).toLowerCase()+', a las '+fmt12(toMin(c.hora))+' en Vista Hermosa (studio privado). '+abonoTxt(c)+(c.abonoOk&&(+c.precio||0)>0?' El saldo para pagar el día de la cita es '+money(saldo(c))+'.':'')+' ¿Nos confirmas, por favor?';
 }
 function waLink(c,tipo){
   var cl=clientOf(c),digits=digitsOf(cl.telefono);
@@ -432,12 +433,14 @@ function renderStats(){
   var sem=act.filter(function(c){return c.fecha>=t&&c.fecha<=addDays(t,6)}).length;
   var porConf=state.citas.filter(function(c){return c.estado==='pendiente'&&c.fecha>=t}).length;
   var mes=t.slice(0,7);
+  var porCobrar=state.citas.filter(function(c){return (c.estado==='pendiente'||c.estado==='confirmada')&&c.fecha>=t}).reduce(function(a,c){return a+saldo(c)},0);
   var abPend=state.citas.filter(function(c){return (c.estado==='pendiente'||c.estado==='confirmada')&&c.fecha>=t&&!c.abonoOk});
   var ing=state.citas.filter(function(c){return c.estado==='realizada'&&c.fecha.slice(0,7)===mes}).reduce(function(a,c){return a+(+c.precio||0)},0);
   var box=document.getElementById('stats');box.replaceChildren(
     stat('Citas hoy',hoy.length,sig?'Próxima: '+fmt12(toMin(sig.hora)):'Sin citas pendientes hoy'),
     stat('Próximos 7 días',sem,'citas agendadas'),
     stat('Por confirmar',porConf,'pendientes desde hoy'),
+    stat('Saldos por cobrar',money(porCobrar),'de citas que vienen'),
     stat('Abonos pendientes',abPend.length,money(abPend.reduce(function(a,c){return a+abonoMonto(c)},0))+' por recibir'),
     stat('Ingresos del mes',money(ing),'citas realizadas')
   );
@@ -531,7 +534,8 @@ function openDayModal(day){
         c.notas?h('p',{class:'c-note',text:c.notas}):null,
         h('div',{class:'chips'},h('span',{class:'chip '+c.estado,text:cap(c.estado)}),
           c.historial&&c.historial.length?h('span',{class:'chip info',text:'Reagendada'}):null,
-          h('span',{class:'chip '+(c.abonoOk?'confirmada':''),text:c.abonoOk?'Abono recibido':'Abono pendiente'})),
+          h('span',{class:'chip '+(c.abonoOk?'confirmada':''),text:c.abonoOk?'Abono recibido':'Abono pendiente'}),
+          (+c.precio||0)>0&&c.estado!=='cancelada'&&c.estado!=='realizada'?h('span',{class:'chip info',text:'Saldo '+money(saldo(c))}):null),
         h('div',{class:'acts'},
           h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
           h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}))));
@@ -549,8 +553,9 @@ function card(c,showDate){
   var cl=clientOf(c),wa=waLink(c);
   var chips=[h('span',{class:'chip '+c.estado,text:cap(c.estado)})];
   if(c.historial&&c.historial.length)chips.push(h('span',{class:'chip info',text:'Reagendada '+c.historial.length+(c.historial.length===1?' vez':' veces')}));
-  if(+c.precio)chips.push(h('span',{class:'chip info',text:money(c.precio)}));
-  chips.push(h('span',{class:'chip '+(c.abonoOk?'confirmada':''),text:c.abonoOk?'Abono recibido':'Abono pendiente · '+money(abonoMonto(c))}));
+  if(+c.precio)chips.push(h('span',{class:'chip info',text:'Total '+money(c.precio)}));
+  chips.push(h('span',{class:'chip '+(c.abonoOk?'confirmada':''),text:c.abonoOk?'Abono recibido '+money(abonoMonto(c)):'Abono pendiente · '+money(abonoMonto(c))}));
+  if((+c.precio||0)>0&&c.estado!=='cancelada'&&c.estado!=='realizada')chips.push(h('span',{class:'chip info',text:'Saldo '+money(saldo(c))}));
   var sel=h('select',{'aria-label':'Estado de la cita de '+cl.nombre,onchange:function(e){setEstado(c.id,e.target.value)},value:c.estado},
     ESTADOS.map(function(e){return h('option',{value:e[0],text:e[1]})}));
   var last=c.historial&&c.historial.length?c.historial[c.historial.length-1]:null;
@@ -673,10 +678,10 @@ function evId(p){return p&&(p.id||p.eventId||(p.event&&p.event.id))||null}
 function iso(fecha,min){return fecha+'T'+hhmm(min)+':00'}
 function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function citaById(id){return state.citas.filter(function(x){return x.id===id})[0]}
-function citaSig(c){var cl=clientOf(c);return [c.abonoOk?1:0,abonoMonto(c),c.fecha,c.hora,c.duracion,c.servicio,c.forma,c.estado,c.notas,cl.nombre,cl.telefono].join('|')}
+function citaSig(c){var cl=clientOf(c);return [c.precio,c.abonoOk?1:0,abonoMonto(c),c.fecha,c.hora,c.duracion,c.servicio,c.forma,c.estado,c.notas,cl.nombre,cl.telefono].join('|')}
 function citaEvent(c){
   var cl=clientOf(c),st=toMin(c.hora);
-  var desc=['Servicio: '+c.servicio+(c.forma?' ('+c.forma+')':''),cl.telefono?'Teléfono: '+cl.telefono:'',c.notas?'Notas: '+c.notas:'','Estado: '+cap(c.estado),'Abono: '+(c.abonoOk?'recibido ('+money(abonoMonto(c))+')':'pendiente ('+money(abonoMonto(c))+')')].filter(Boolean).map(esc).join('<br>');
+  var desc=['Servicio: '+c.servicio+(c.forma?' ('+c.forma+')':''),cl.telefono?'Teléfono: '+cl.telefono:'',c.notas?'Notas: '+c.notas:'','Estado: '+cap(c.estado),'Abono: '+(c.abonoOk?'recibido ('+money(abonoMonto(c))+')':'pendiente ('+money(abonoMonto(c))+')'),(+c.precio||0)>0?'Total: '+money(c.precio)+' · Saldo: '+money(saldo(c)):''].filter(Boolean).map(esc).join('<br>');
   var w1=waLink(c,'dia'),w2=waLink(c,'min30');
   if(w1)desc+='<br><br><a href="'+w1+'">Enviar recordatorio de 1 día antes</a>';
   if(w2)desc+='<br><a href="'+w2+'">Enviar recordatorio de 30 minutos</a>';
@@ -894,7 +899,7 @@ function openCitaForm(cita,preset){
   function toggleForma(){var sv=SERVICES.filter(function(x){return x.n===fSvc.value})[0];formaBox.style.display=(sv&&sv.u)?'':'none'}
   var fAbono=h('input',{type:'number',id:'fAbono',min:'0',step:'any',value:String(c.abono===undefined?ABONO:c.abono)});
   var fAbonoOk=h('select',{class:'fld',id:'fAbonoOk',value:c.abonoOk?'1':'0'},[h('option',{value:'0',text:'No recibido'}),h('option',{value:'1',text:'Recibido'})]);
-  var fPrice=h('input',{type:'number',id:'fPrice',min:'0',step:'any',value:c.precio||'',placeholder:'Opcional'});
+  var fPrice=h('input',{type:'number',id:'fPrice',min:'0',step:'any',value:c.precio||'',placeholder:'Ej. 120000'});
   var fState=h('select',{class:'fld',id:'fState',value:c.estado||'pendiente'},ESTADOS.map(function(e){return h('option',{value:e[0],text:e[1]})}));
   var fNotes=h('textarea',{id:'fNotes',placeholder:'Diseño, color, alergias, referencias…',value:c.notas||''});
   var info=h('div',{id:'fInfo',role:'status','aria-live':'polite',class:'full',style:'display:contents'});
@@ -957,7 +962,7 @@ function openCitaForm(cita,preset){
     field('Fecha','fDate',fDate),
     field('Hora','fTime',fTime),
     field('Duración','fDur',fDur),
-    field('Precio','fPrice',fPrice),field('Abono','fAbono',fAbono),field('Abono recibido','fAbonoOk',fAbonoOk),formaBox,
+    field('Valor total','fPrice',fPrice),field('Abono','fAbono',fAbono),field('Abono recibido','fAbonoOk',fAbonoOk),formaBox,
     isNew?null:field('Estado','fState',fState,'full'),
     field('Notas','fNotes',fNotes,'full'),
     info,err,
