@@ -82,6 +82,7 @@ textarea{min-height:76px;resize:vertical}
       <div><span class="lbl" id="catLbl">¿Qué te quieres hacer?</span>
         <div class="cats" id="cats" role="radiogroup" aria-labelledby="catLbl"></div>
         <select id="svc" aria-label="Servicio" hidden></select>
+        <div class="picked" id="picked" hidden></div>
         <div class="hint" id="arteNote"></div>
         <div class="cards" id="cards" hidden></div>
         <div class="forma" id="maqBox" hidden>
@@ -215,14 +216,14 @@ function fillServices(){
   var ph=document.createElement('option');ph.value='';ph.textContent='Elige un servicio';sel.append(ph);
   list.forEach(function(x){var o=document.createElement('option');o.value=x.n;o.textContent=x.n;sel.append(o)});
   if(cur&&list.some(function(x){return x.n===cur}))sel.value=cur;
-  var found=list.filter(function(x){return x.n===sel.value})[0];
-  if(found)cat=found.g||'Servicios';else if(gs.indexOf(cat)<0)cat=null;
+  picked=picked.filter(function(n){return list.some(function(x){return x.n===n})});
+  if(gs.indexOf(cat)<0)cat=null;
   $('abonoVal').textContent=money(av.abono||20000);
   var vv=$('ver');if(vv&&av.actualizada){var dt=new Date(av.actualizada);vv.textContent='Horarios y precios actualizados el '+dt.toLocaleDateString('es-CO',{day:'numeric',month:'short'})+', '+dt.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'})}
   var cb=$('cats');cb.replaceChildren();
   gs.forEach(function(g){
     var b=document.createElement('button');b.type='button';b.className='cat';b.dataset.g=g;b.setAttribute('role','radio');b.textContent=catName(g);
-    b.onclick=function(){cat=g;sel.value='';sel.dispatchEvent(new Event('change'));drawMenu()};
+    b.onclick=function(){cat=g;drawMenu()};
     cb.append(b);
   });
   drawMenu();applyFotos();
@@ -247,14 +248,21 @@ function drawMenu(){
     if(okImg(x)){var im=document.createElement('img');im.src=imgOf(x);im.alt=hasImg?x.n:'';im.loading='lazy';b.append(im)}
     var sp=document.createElement('span'),st=document.createElement('strong'),pr=document.createElement('em');
     st.textContent=x.n;pr.textContent=(x.p?(x.dd?'Desde ':'')+money(x.p)+' · ':'')+x.d+' min';sp.append(st,pr);
-    b.append(sp);b.onclick=function(){$('svc').value=x.n;$('svc').dispatchEvent(new Event('change'))};cb.append(b);
+    b.append(sp);b.onclick=function(){var i=picked.indexOf(x.n);if(i>=0)picked.splice(i,1);else if(picked.length>=4){showErr('formErr','Máximo 4 servicios por cita.');return}else picked.push(x.n);showErr('formErr','');$('svc').dispatchEvent(new Event('change'))};cb.append(b);
   });
   markCards();
 }
 
-function markCards(){document.querySelectorAll('#cards .cd').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.n===$('svc').value))})}
+function markCards(){document.querySelectorAll('#cards .cd').forEach(function(b){b.setAttribute('aria-pressed',String(picked.indexOf(b.dataset.n)>=0))});drawPicked()}
+function drawPicked(){var bx=$('picked');if(!bx)return;bx.replaceChildren();var s=svc();bx.hidden=!s;if(!s)return;var t=document.createElement('strong');t.textContent=picked.length>1?'Tu selección ('+picked.length+' servicios)':'Tu selección';bx.append(t);picked.forEach(function(n){var b=document.createElement('button');b.type='button';b.className='pk';b.textContent=n+' ×';b.setAttribute('aria-label','Quitar '+n);b.onclick=function(){picked.splice(picked.indexOf(n),1);$('svc').dispatchEvent(new Event('change'))};bx.append(b)});var m=document.createElement('p');m.className='hint';m.textContent='¿Quieres algo más ese día? Cambia de categoría y toca otro servicio: el abono se paga una sola vez.';bx.append(m)}
 $('svc').addEventListener('change',markCards);
-function svc(){var n=$('svc').value;return (av&&av.servicios||[]).filter(function(s){return s.n===n})[0]}
+var picked=[];
+function svc(){
+  if(!av||!picked.length)return null;
+  var l=picked.map(function(n){return (av.servicios||[]).filter(function(s){return s.n===n})[0]}).filter(Boolean);
+  if(!l.length)return null;
+  return {n:l.map(function(s){return s.n}).join(' + '),d:l.reduce(function(a,s){return a+(+s.d||0)},0),p:l.reduce(function(a,s){return a+(+s.p||0)},0),dd:l.some(function(s){return s.dd}),list:l}
+}
 function freeSlots(date,dur){
   var now=new Date(),res=[];
   if(date<ymd(now))return res;
@@ -324,7 +332,7 @@ function reveal(){
   drawSum();markDays();
 }
 $('fecha').addEventListener('change',function(){drawSlots();reveal();if($('slots').children.length)goTo('slotsLbl')});
-$('svc').addEventListener('change',function(){drawSlots();reveal();if(svc())goTo('stDia')});
+$('svc').addEventListener('change',function(){var was=!$('stDia').hidden;drawSlots();reveal();if(svc()&&!was)goTo('stDia')});
 
 /* Fotos de referencia: se reducen en el celular y se guardan junto a la solicitud */
 var fotos=[];
@@ -377,7 +385,7 @@ $('form').addEventListener('submit',function(e){
   if(log.length&&Date.now()-log[log.length-1]<60000){showErr('formErr','Espera un minuto antes de enviar otra solicitud.');return}
   sending=true;$('send').disabled=true;$('send').textContent='Enviando…';
   var doc={
-    nombre:nombre,telefono:tel,servicio:s.n,fecha:d,hora:hhmm(pick),notas:((forma&&cat==='Uñas'?'Forma de uña: '+forma+'. ':'')+$('notas').value.trim()).slice(0,300),
+    nombre:nombre,telefono:tel,servicio:picked[0],fecha:d,hora:hhmm(pick),notas:((forma&&s.list[0].g==='Uñas'?'Forma de uña: '+forma+'. ':'')+(picked.length>1?'Además: '+picked.slice(1).join(' | ')+'. ':'')+$('notas').value.trim()).slice(0,300),
     estado:'nueva',creada:firebase.firestore.FieldValue.serverTimestamp()
   };
   if(fotos.length)doc.imagenes=fotos.slice();
@@ -401,7 +409,7 @@ function finish(nombre,s,d,m){
   $('formCard').hidden=true;$('doneCard').hidden=false;window.scrollTo(0,0);
 }
 $('again').addEventListener('click',function(){
-  $('form').reset();pick=null;drawSlots();reveal();window.scrollTo(0,0);$('doneCard').hidden=true;$('formCard').hidden=false;
+  $('form').reset();picked=[];pick=null;fotos=[];drawThumbs();drawMenu();drawSlots();reveal();window.scrollTo(0,0);$('doneCard').hidden=true;$('formCard').hidden=false;
 });
 init();
 })();

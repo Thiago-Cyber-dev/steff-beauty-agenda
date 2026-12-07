@@ -1005,7 +1005,10 @@ function aceptarSolicitud(x){
   else if(x.telefono&&!client.telefono)client.telefono=x.telefono;
   var sv=svcByName(x.servicio);
   var fm=/^Forma de uña: ([^.]+)\.\s*/.exec(x.notas||''),forma=fm?fm[1].trim():'',nts=fm?String(x.notas).slice(fm[0].length):(x.notas||'');
-  var c={id:uid(),clienteId:client.id,servicio:sv.n,duracion:sv.d,fecha:x.fecha,hora:x.hora,precio:(+sv.p||0)+recargo(x.hora),abono:ABONO,abonoOk:false,forma:forma,
+  var em=/^Además: ([^.]+)\.\s*/.exec(nts),extras=[];
+  if(em){nts=nts.slice(em[0].length);extras=em[1].split(' | ').map(svcByName).filter(Boolean)}
+  var todos=[sv].concat(extras),dur=todos.reduce(function(a,v){return a+(+v.d||0)},0),tot=todos.reduce(function(a,v){return a+(+v.p||0)},0);
+  var c={id:uid(),clienteId:client.id,servicio:todos.map(function(v){return v.n}).join(' + '),duracion:dur,fecha:x.fecha,hora:x.hora,precio:tot+recargo(x.hora),abono:ABONO,abonoOk:false,forma:forma,
     notas:nts,estado:'pendiente',historial:[],creada:new Date().toISOString(),origen:'web'};
   var imgs=(x.imagenes||[]).filter(function(u){return typeof u==='string'});
   if(imgs.length){c.diseno=imgs.length;fb.db.collection('disenos').doc(c.id).set({imagenes:imgs}).catch(function(){toast('No se pudieron guardar las fotos del diseño.')})}

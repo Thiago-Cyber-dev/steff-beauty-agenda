@@ -245,3 +245,8 @@ label.other{font-size:.82rem;color:var(--muted,#8a6a78);margin-top:2px}
 .sum>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .sum span{color:var(--muted,#8a6a78)}
 .sum strong{text-align:right}
+
+.picked{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-radius:16px;background:#fff7fa;border:1px dashed #e9a9c4;margin-top:8px}
+.picked[hidden]{display:none!important}
+.picked .hint{flex-basis:100%;margin:2px 0 0}
+.pk{border:0;border-radius:999px;padding:5px 11px;font:inherit;font-size:.82rem;color:#fff;background:var(--polish,linear-gradient(135deg,#e0558f,#c93374));cursor:pointer;max-width:100%;text-align:left}
