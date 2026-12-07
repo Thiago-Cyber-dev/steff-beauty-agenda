@@ -197,3 +197,12 @@ img{max-width:100%}
 
 .gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
 .gal img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;display:block;box-shadow:var(--shadow)}
+
+/* Logo propio */
+.logo-img{height:44px;width:auto;max-width:150px;object-fit:contain;display:block;flex:none;filter:drop-shadow(0 4px 6px rgba(201,51,116,.22))}
+header:not(.top) .logo-img{height:60px;max-width:200px}
+.gate .logo-img{height:64px}
+.cards.menu .cd{min-width:0;max-width:100%}
+.cards.menu .cd span{flex-wrap:wrap;min-width:0;row-gap:2px}
+.cards.menu .cd strong{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+.cards.menu .cd em{flex:none}

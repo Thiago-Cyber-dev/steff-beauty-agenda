@@ -110,6 +110,7 @@ header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:8px 0
 .foto-btn:hover{border-color:var(--accent)}
 .foto-th{display:grid;place-items:center;color:var(--accent);font-size:1.3rem;font-weight:600}
 .foto-x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:14px;line-height:1;cursor:pointer}
+.logo-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .foto-grid{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 8px}
 .foto-item{display:flex;flex-direction:column;gap:6px;align-items:flex-start;font-size:.8rem;max-width:110px}
 .svc-n{display:flex;align-items:center;gap:8px}.svc-n input{min-width:0}
@@ -191,7 +192,7 @@ textarea{resize:vertical;min-height:70px}
 <div class="app">
   <header class="top">
     <div class="brand">
-      <svg viewBox="0 0 46 32" aria-hidden="true"><path d="M23 16C17 3 3 1 3 10c0 10 14 11 20 6z" fill="var(--accent)"/><path d="M23 16C29 3 43 1 43 10c0 10-14 11-20 6z" fill="var(--accent)"/><path d="M23 16C18 22 12 30 9 30c6-3 11-8 14-14zM23 16c5 6 11 14 14 14-6-3-11-8-14-14z" fill="var(--accent)" opacity=".8"/><rect x="19" y="11" width="8" height="10" rx="3" fill="var(--ink)" opacity=".85"/></svg>
+      <svg viewBox="0 0 46 32" aria-hidden="true"><path d="M23 16C17 3 3 1 3 10c0 10 14 11 20 6z" fill="var(--accent)"/><path d="M23 16C29 3 43 1 43 10c0 10-14 11-20 6z" fill="var(--accent)"/><path d="M23 16C18 22 12 30 9 30c6-3 11-8 14-14zM23 16c5 6 11 14 14 14-6-3-11-8-14-14z" fill="var(--accent)" opacity=".8"/><rect x="19" y="11" width="8" height="10" rx="3" fill="var(--ink)" opacity=".85"/></svg><img class="logo-img" alt="Logo del estudio" hidden>
       <div><h1>Steff Beauty Studio</h1><p>Uñas, cejas y pestañas · Studio privado, Vista Hermosa, Bogotá</p></div>
     </div>
     <div class="save-state" id="saveState" role="status"><i></i><span>Cargando…</span></div>
@@ -205,7 +206,7 @@ textarea{resize:vertical;min-height:70px}
 </div>
 <div class="gate" id="gate" hidden>
   <div class="box">
-    <svg viewBox="0 0 46 32" width="64" height="44" aria-hidden="true"><path d="M23 16C17 3 3 1 3 10c0 10 14 11 20 6z" fill="var(--accent)"/><path d="M23 16C29 3 43 1 43 10c0 10-14 11-20 6z" fill="var(--accent)"/><path d="M23 16C18 22 12 30 9 30c6-3 11-8 14-14zM23 16c5 6 11 14 14 14-6-3-11-8-14-14z" fill="var(--accent)" opacity=".8"/><rect x="19" y="11" width="8" height="10" rx="3" fill="var(--ink)" opacity=".85"/></svg>
+    <svg viewBox="0 0 46 32" width="64" height="44" aria-hidden="true"><path d="M23 16C17 3 3 1 3 10c0 10 14 11 20 6z" fill="var(--accent)"/><path d="M23 16C29 3 43 1 43 10c0 10-14 11-20 6z" fill="var(--accent)"/><path d="M23 16C18 22 12 30 9 30c6-3 11-8 14-14zM23 16c5 6 11 14 14 14-6-3-11-8-14-14z" fill="var(--accent)" opacity=".8"/><rect x="19" y="11" width="8" height="10" rx="3" fill="var(--ink)" opacity=".85"/></svg><img class="logo-img" alt="Logo del estudio" hidden>
     <h1>Steff Beauty Studio</h1>
     <p id="gateMsg">Entra con tu cuenta de Google para ver la agenda.</p>
     <button class="btn primary" id="btnIn" type="button">Entrar con Google</button>
@@ -253,18 +254,19 @@ function fotoGet(id){
   if(fotoCache[id])return Promise.resolve(fotoCache[id]);
   return fb.db.collection('fotos').doc(id).get().then(function(d){
     var u=d.exists&&d.data().d;
-    if(typeof u==='string'&&u.indexOf('data:image/jpeg;base64,')===0){fotoCache[id]=u;return u}
+    if(typeof u==='string'&&/^data:image\/(jpeg|png);base64,/.test(u)){fotoCache[id]=u;return u}
     return '';
   }).catch(function(){return ''});
 }
-function shrinkImg(file,max){
+function shrinkImg(file,max,png){
   return new Promise(function(ok,no){
     var url=URL.createObjectURL(file),im=new Image();
     im.onload=function(){
       var r=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
       c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);
       c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
-      var q=.78,d=c.toDataURL('image/jpeg',q);
+      var q=.78,d=png?c.toDataURL('image/png'):c.toDataURL('image/jpeg',q);
+      if(png&&d.length>300000)d=c.toDataURL('image/jpeg',q);
       while(d.length>260000&&q>.3){q-=.08;d=c.toDataURL('image/jpeg',q)}
       d.length>320000?no():ok(d);
     };
@@ -275,7 +277,7 @@ function shrinkImg(file,max){
 function fotoSet(slot,file){
   if(!fb.db){toast('Las fotos se guardan en la nube: entra con tu cuenta de Google.');return}
   toast('Guardando foto…');
-  shrinkImg(file,720).then(function(d){
+  shrinkImg(file,slot==='logo'?256:720,slot==='logo').then(function(d){
     var id='f'+uid(),old=state.config.fotos[slot];
     return fb.db.collection('fotos').doc(id).set({d:d}).then(function(){
       fotoCache[id]=d;state.config.fotos[slot]=id;
@@ -301,6 +303,18 @@ function fotoCtl(slot,def,label,size){
   var wrap=h('span',{class:'foto-ctl'},btn,inp);
   if(id)wrap.append(h('button',{class:'foto-x',type:'button','aria-label':'Quitar foto: '+label,title:'Quitar foto',onclick:function(){fotoQuitar(slot)},text:'×'}));
   return wrap;
+}
+var logoApplied='x';
+function applyLogo(){
+  var id=state.config.fotos.logo||'';
+  if(id===logoApplied)return;
+  logoApplied=id;
+  var set=function(u){
+    document.querySelectorAll('.logo-img').forEach(function(im){if(u)im.src=u;im.hidden=!u;var sv=im.previousElementSibling;if(sv&&sv.tagName==='svg')sv.style.display=u?'none':''});
+    var ic=document.querySelector('link[rel="icon"]');
+    if(ic){if(u){ic.type='';ic.href=u}else{ic.type='image/svg+xml';ic.href='icon.svg'}}
+  };
+  if(!id)set('');else fotoGet(id).then(function(u){if(logoApplied===id)set(u)});
 }
 function SV(){return state.config.servicios}
 function recargo(hh){var x=state.config.horarios.filter(function(o){return o.h===hh})[0];return x?(+x.x||0):0}
@@ -543,7 +557,7 @@ function waLink(c,tipo){
 }
 
 /* ---------- vistas ---------- */
-function render(){renderBanner();renderStats();renderTabs();renderView();}
+function render(){applyLogo();renderBanner();renderStats();renderTabs();renderView();}
 
 function renderStats(){
   var t=todayStr(),act=state.citas.filter(function(c){return c.estado!=='cancelada'});
@@ -567,7 +581,7 @@ function renderStats(){
 function stat(l,v,s){return h('div',{class:'stat'},h('span',{text:l}),h('strong',{text:String(v)}),h('small',{text:s}))}
 
 function renderTabs(){
-  var tabs=[['calendario','Calendario'],['recordatorios','Recordatorios'],['citas','Todas las citas'],['clientes','Clientes ('+state.clientes.length+')'],['precios','Precios']];
+  var tabs=[['calendario','Calendario'],['recordatorios','Recordatorios'],['citas','Todas las citas'],['clientes','Clientes ('+state.clientes.length+')'],['precios','Ajustes']];
   if(fb.db)tabs.splice(1,0,['solicitudes','Solicitudes ('+(store.solicitudes||[]).length+')']);
   document.getElementById('tabs').replaceChildren.apply(document.getElementById('tabs'),tabs.map(function(t){
     return h('button',{class:'tab',role:'tab',type:'button','aria-selected':String(ui.tab===t[0]),onclick:function(){ui.tab=t[0];render()},text:t[1]});
@@ -1080,7 +1094,11 @@ function viewPrecios(){
     state.config.servicios=defaultServices();state.config.nailArt=NAIL_ART_DEFAULT;changed();render();toast('Lista original restaurada');
   },text:'Restaurar lista original'});
   return h('section',{class:'panel','aria-label':'Precios'},
-    h('div',{class:'day-head'},h('h2',{text:'Servicios y precios'})),
+    h('div',{class:'day-head'},h('h2',{text:'Ajustes del estudio'})),
+    h('h3',{text:'Logo del estudio',style:'margin:2px 0 4px'}),
+    h('div',{class:'logo-row'},fotoCtl('logo','icon.svg','logo del estudio',88),
+      h('p',{class:'gc-help',style:'margin:0;flex:1 1 220px',text:fb.db?'Toca el cuadro para subir tu logo (JPG o PNG; mejor con fondo transparente). Se ve en la agenda, en la página de reservas y como icono de la pestaña del navegador. Con la × vuelves al logo original.':'Para cambiar el logo entra con tu cuenta de Google: se guarda en la nube.'})),
+    h('h3',{text:'Servicios y precios',style:'margin:16px 0 4px'}),
     h('p',{class:'gc-help',text:'Edita nombres, precios y duraciones cuando cambien. Los cambios se guardan solos y se ven en la página de reservas. Las citas ya agendadas conservan su precio. "Visible" decide si la clienta puede elegir ese servicio.'}),
     h('div',{class:'row-inline'},h('div',{style:'max-width:260px'},h('label',{for:'pArt',text:'Dije o dibujo (nail art), precio c/u'}),art)),
     h('h3',{text:'Fotos de la página',style:'margin:6px 0 4px'}),
