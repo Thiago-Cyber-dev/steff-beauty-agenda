@@ -211,7 +211,7 @@ textarea{resize:vertical;min-height:70px}
 <script>
 (function(){
 'use strict';
-var GRUPOS=['Uñas','Pestañas','Otros'];
+var GRUPOS=['Uñas','Pestañas','Maquillaje','Otros'];
 var NAIL_ART_DEFAULT=5000;
 /* Lista inicial de servicios. Se puede editar en la pestaña Precios (g=grupo, p=precio, d=minutos, u=elige forma de uña). */
 function defaultServices(){
@@ -227,6 +227,7 @@ function defaultServices(){
     l('Aura',90000,120),l('Hawaiano',90000,120),l('Griego',95000,120),l('Wispy',100000,120),l('Megavolumen',120000,150),l('Egipcio',100000,120),
     u('Dual + builder gel',0,120),
     l('Lifting de pestañas',65000,90),
+    {n:'Maquillaje',g:'Maquillaje',p:40000,d:90,dd:1,a:1},
     {n:'Laminado de cejas + sombreado de henna',g:'Otros',p:60000,d:60,a:1},
     {n:'Cejas',g:'Otros',p:0,d:45,a:1},{n:'Otro servicio',g:'Otros',p:0,d:60,a:1}
   ];
@@ -300,6 +301,9 @@ function cfg(c){
   if(typeof c.nailArt!=='number'||c.nailArt<0)c.nailArt=NAIL_ART_DEFAULT;
   if(!Array.isArray(c.horarios)||!c.horarios.length)c.horarios=defaultHorarios();
   if(!c.v2){c.v2=1;c.servicios.forEach(function(x){if(x.d===150)x.d=120})}
+  if(!c.v4){c.v4=1;if(!c.servicios.some(function(o){return o.n==='Maquillaje'})){
+    var li=-1;c.servicios.forEach(function(o,i){if(o.n==='Lifting de pestañas')li=i});
+    c.servicios.splice(li>=0?li+1:Math.max(0,c.servicios.length-2),0,{n:'Maquillaje',g:'Maquillaje',p:40000,d:90,dd:1,a:1})}}
   if(!c.v3){c.v3=1;defaultServices().filter(function(x){return ['Dual + builder gel','Lifting de pestañas','Laminado de cejas + sombreado de henna'].indexOf(x.n)>=0}).forEach(function(x){
     if(!c.servicios.some(function(o){return o.n===x.n}))c.servicios.splice(Math.max(0,c.servicios.length-2),0,x)})}
   return c;
@@ -885,7 +889,7 @@ function publishDisponibilidad(){
     if(!x.fecha||!x.hora||x.fecha<t)return;
     occ.push({f:x.fecha,d:toMin(x.hora),h:toMin(x.hora)+svcByName(x.servicio).d});
   });
-  var data={ocupado:occ,servicios:svcActivos().map(function(x){var o={n:x.n,d:x.d,p:+x.p||0,g:x.g||'Otros'};if(IMGS[x.n])o.i=IMGS[x.n];return o}),arte:+state.config.nailArt||0,horas:state.config.horarios.map(function(x){return {h:x.h,x:+x.x||0}}),contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
+  var data={ocupado:occ,servicios:svcActivos().map(function(x){var o={n:x.n,d:x.d,p:+x.p||0,g:x.g||'Otros'};if(IMGS[x.n])o.i=IMGS[x.n];if(x.dd)o.dd=1;return o}),arte:+state.config.nailArt||0,horas:state.config.horarios.map(function(x){return {h:x.h,x:+x.x||0}}),contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
   var sig=JSON.stringify(data);if(sig===pub.last)return;
   pub.last=sig;data.actualizada=new Date().toISOString();
   fb.db.collection('publico').doc('disponibilidad').set(data).catch(function(){pub.last=''});

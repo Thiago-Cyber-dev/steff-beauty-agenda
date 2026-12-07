@@ -194,3 +194,6 @@ img{max-width:100%}
 .forma{margin-top:14px}
 .forma img{width:100%;border-radius:18px;display:block;margin:6px 0 10px;box-shadow:var(--shadow)}
 .cards .cd img{object-position:center 30%}
+
+.gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.gal img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;display:block;box-shadow:var(--shadow)}

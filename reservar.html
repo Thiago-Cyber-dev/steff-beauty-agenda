@@ -87,6 +87,10 @@ textarea{min-height:76px;resize:vertical}
         <select id="svc" aria-label="Servicio" hidden></select>
         <div class="hint" id="arteNote"></div>
         <div class="cards" id="cards" hidden></div>
+        <div class="forma" id="maqBox" hidden>
+          <span class="lbl">Algunos de nuestros maquillajes</span>
+          <div class="gal"><img src="img/maquillaje/1.jpg" alt="Maquillaje con sombras verdes y rubor rosado" loading="lazy"><img src="img/maquillaje/2.jpg" alt="Maquillaje con sombras azules y moradas" loading="lazy"><img src="img/maquillaje/3.jpg" alt="Maquillaje dorado con rubor rosado" loading="lazy"></div>
+        </div>
         <div class="forma" id="formaBox" hidden>
           <span class="lbl">Forma de uña (opcional)</span>
           <img src="img/formas.jpg" alt="Formas de uña: ballerina, coffin, cuadrada y stiletto" loading="lazy">
@@ -191,13 +195,13 @@ function drawMenu(){
   var okImg=function(x){return x.i&&/^img\/[\w\/.-]+$/.test(x.i)};
   var hasImg=items.every(okImg);
   cb.className='cards'+(hasImg?'':' menu');
-  var fb=$('formaBox');if(fb)fb.hidden=cat!=='Uñas';
+  var fb=$('formaBox');if(fb)fb.hidden=cat!=='Uñas';var mb=$('maqBox');if(mb)mb.hidden=cat!=='Maquillaje';
   var t=document.createElement('p');t.className='cards-t';t.textContent=hasImg?'Toca el diseño que quieres':'Toca el servicio que quieres';cb.append(t);
   items.forEach(function(x){
     var b=document.createElement('button');b.type='button';b.className='cd';b.dataset.n=x.n;b.setAttribute('aria-pressed','false');
     if(okImg(x)){var im=document.createElement('img');im.src=x.i;im.alt=hasImg?x.n:'';im.loading='lazy';b.append(im)}
     var sp=document.createElement('span'),st=document.createElement('strong'),pr=document.createElement('em');
-    st.textContent=x.n;pr.textContent=(x.p?money(x.p)+' · ':'')+x.d+' min';sp.append(st,pr);
+    st.textContent=x.n;pr.textContent=(x.p?(x.dd?'Desde ':'')+money(x.p)+' · ':'')+x.d+' min';sp.append(st,pr);
     b.append(sp);b.onclick=function(){$('svc').value=x.n;$('svc').dispatchEvent(new Event('change'))};cb.append(b);
   });
   markCards();
