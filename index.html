@@ -670,7 +670,7 @@ function autoPanel(){
   return h('section',{class:'panel','aria-label':'Envío automático por WhatsApp'},
     h('div',{class:'day-head'},h('h2',{text:'Envío automático por WhatsApp'})),
     h('p',{class:'gc-help',text:'Con el envío automático, las clientas reciben solas, desde el WhatsApp Business del estudio: el aviso de abono al aceptar una solicitud, el recordatorio del día anterior y el de pocos minutos antes. Requiere haber hecho la configuración de AUTOMATIZACION.md (una sola vez).'}),
-    h('label',{class:'svc-on',for:'autoWA',style:'margin-bottom:10px;font-size:.95rem'},chk,h('span',{text:on?'Activado: no hace falta enviar nada a mano':'Apagado: los mensajes se envían tocando los botones'})),
+    h('label',{class:'svc-on',for:'autoWA',style:'margin-bottom:10px;font-size:.95rem;white-space:normal;align-items:flex-start'},chk,h('span',{text:on?'Activado: no hace falta enviar nada a mano':'Apagado: los mensajes se envían tocando los botones'})),
     h('div',{class:'row-inline'},h('div',{},h('label',{for:'autoHora',text:'Hora del recordatorio del día anterior'}),hr)));
 }
 function viewRecordatorios(){
