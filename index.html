@@ -226,6 +226,7 @@ function defaultServices(){
     {n:'Cejas',g:'Otros',p:0,d:45,a:1},{n:'Otro servicio',g:'Otros',p:0,d:60,a:1}
   ];
 }
+var IMGS={'Aura':'img/pestanas/aura.jpg','Hawaiano':'img/pestanas/hawaiano.jpg','Griego':'img/pestanas/griego.jpg','Wispy':'img/pestanas/wispy.jpg','Megavolumen':'img/pestanas/megavolumen.jpg','Egipcio':'img/pestanas/egipcio.jpg'};
 function SV(){return state.config.servicios}
 function svcActivos(){return SV().filter(function(x){return x.a!==0})}
 function svcObj(n){return SV().filter(function(x){return x.n===n})[0]}
@@ -858,7 +859,7 @@ function publishDisponibilidad(){
     if(!x.fecha||!x.hora||x.fecha<t)return;
     occ.push({f:x.fecha,d:toMin(x.hora),h:toMin(x.hora)+svcByName(x.servicio).d});
   });
-  var data={ocupado:occ,servicios:svcActivos().map(function(x){return {n:x.n,d:x.d,p:+x.p||0,g:x.g||'Otros'}}),arte:+state.config.nailArt||0,contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
+  var data={ocupado:occ,servicios:svcActivos().map(function(x){var o={n:x.n,d:x.d,p:+x.p||0,g:x.g||'Otros'};if(IMGS[x.n])o.i=IMGS[x.n];return o}),arte:+state.config.nailArt||0,contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
   var sig=JSON.stringify(data);if(sig===pub.last)return;
   pub.last=sig;data.actualizada=new Date().toISOString();
   fb.db.collection('publico').doc('disponibilidad').set(data).catch(function(){pub.last=''});

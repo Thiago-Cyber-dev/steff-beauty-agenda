@@ -49,6 +49,13 @@ textarea{min-height:76px;resize:vertical}
 .btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:12px 18px;font-weight:600;cursor:pointer;text-decoration:none;text-align:center;display:inline-block}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn:disabled{opacity:.55;cursor:not-allowed}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.cards .cd{border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);padding:0;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.cards .cd img{width:100%;height:120px;object-fit:cover;display:block}
+.cards .cd span{display:block;padding:6px 10px;font-size:.86rem}
+.cards .cd strong{display:block}
+.cards .cd[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.cards-t{grid-column:1/-1;font-size:.86rem;font-weight:600;margin:0}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.thumbs .th{position:relative}.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#ccc);display:block}.thumbs button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#222;color:#fff;font-size:15px;line-height:1;cursor:pointer}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .done{text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
@@ -71,7 +78,8 @@ textarea{min-height:76px;resize:vertical}
       <div><label for="nombre">Tu nombre</label><input type="text" id="nombre" autocomplete="name" maxlength="80" required></div>
       <div><label for="tel">Tu WhatsApp</label><input type="tel" id="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 300 123 4567" required>
         <div class="hint">Por aquí te confirmamos la cita.</div></div>
-      <div><label for="svc">Servicio</label><select id="svc"></select><div class="hint" id="arteNote"></div></div>
+      <div><label for="svc">Servicio</label><select id="svc"></select><div class="hint" id="arteNote"></div>
+        <div class="cards" id="cards" hidden></div></div>
       <div><label for="fecha">Día</label><input type="date" id="fecha" required></div>
       <div><span class="lbl" id="slotsLbl">Hora disponible</span>
         <div class="slots" id="slots" role="radiogroup" aria-labelledby="slotsLbl"></div>
@@ -140,9 +148,25 @@ function fillServices(){
   order.forEach(function(g){sel.append(groups[g])});
   if(cur)sel.value=cur;
   $('abonoVal').textContent=money(av.abono||20000);
+  var cb=$('cards');cb.replaceChildren();
+  var withImg=(av.servicios||[]).filter(function(s){return s.i&&/^img\/[\w\/.-]+$/.test(s.i)});
+  cb.hidden=!withImg.length;
+  if(withImg.length){
+    var t=document.createElement('p');t.className='cards-t';t.textContent='Diseños de pestañas: toca uno para elegirlo';cb.append(t);
+    withImg.forEach(function(s){
+      var b=document.createElement('button');b.type='button';b.className='cd';b.dataset.n=s.n;b.setAttribute('aria-pressed','false');
+      var im=document.createElement('img');im.src=s.i;im.alt=s.n;im.loading='lazy';
+      var sp=document.createElement('span'),st=document.createElement('strong');st.textContent=s.n;
+      sp.append(st,document.createTextNode((s.p?money(s.p)+' · ':'')+s.d+' min'));
+      b.append(im,sp);b.onclick=function(){sel.value=s.n;sel.dispatchEvent(new Event('change'))};cb.append(b);
+    });
+  }
+  markCards();
   var ex=$('arteNote');if(ex)ex.textContent=av.arte?'Dijes o dibujos (nail art): '+money(av.arte)+' cada uno, se suman al valor del servicio.':'';
 }
 
+function markCards(){document.querySelectorAll('#cards .cd').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.n===$('svc').value))})}
+$('svc').addEventListener('change',markCards);
 function svc(){var n=$('svc').value;return (av&&av.servicios||[]).filter(function(s){return s.n===n})[0]}
 function freeSlots(date,dur){
   var now=new Date(),res=[];
