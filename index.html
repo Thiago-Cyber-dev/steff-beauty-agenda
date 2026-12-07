@@ -977,6 +977,11 @@ function schedulePublish(){
   if(!fb.db||store.mode!=='nube')return;
   clearTimeout(pub.timer);pub.timer=setTimeout(publishDisponibilidad,2000);
 }
+function solDur(x){
+  var d=+svcByName(x.servicio).d||60,m=/Además: ([^.]+)\./.exec(x.notas||'');
+  if(m)m[1].split(' | ').forEach(function(n){d+=+svcByName(n).d||0});
+  return d;
+}
 function publishDisponibilidad(force){
   if(!fb.db||store.mode!=='nube')return Promise.resolve(false);
   if(force===true)pub.last='';
@@ -987,7 +992,7 @@ function publishDisponibilidad(force){
   });
   (store.solicitudes||[]).forEach(function(x){
     if(!x.fecha||!x.hora||x.fecha<t)return;
-    occ.push({f:x.fecha,d:toMin(x.hora),h:toMin(x.hora)+svcByName(x.servicio).d});
+    occ.push({f:x.fecha,d:toMin(x.hora),h:toMin(x.hora)+solDur(x)});
   });
   var data={ocupado:occ,servicios:svcActivos().map(function(x){var o={n:x.n,d:x.d,p:+x.p||0,g:x.g||'Otros'};if(IMGS[x.n])o.i=IMGS[x.n];if(state.config.fotos[x.n])o.fi=state.config.fotos[x.n];if(x.dd)o.dd=1;return o}),fotos:state.config.fotos,arte:+state.config.nailArt||0,horas:state.config.horarios.map(function(x){return {h:x.h,x:+x.x||0}}),contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
   var sig=JSON.stringify(data);if(sig===pub.last)return Promise.resolve(true);
@@ -1508,10 +1513,11 @@ function clearExamples(){
 /* ---------- Imagen / PDF de citas libres para publicar ---------- */
 function libresDe(f,minDur){
   var now=new Date(),hoy=ymd(now),minStart=f===hoy?now.getHours()*60+now.getMinutes()+60:(f<hoy?1e9:0);
-  var busy=state.citas.filter(function(c){return c.fecha===f&&c.estado!=='cancelada'});
+  var busy=state.citas.filter(function(c){return c.fecha===f&&c.estado!=='cancelada'}).map(function(c){var a=toMin(c.hora);return {a:a,b:a+(+c.duracion||60)}});
+  (store.solicitudes||[]).forEach(function(x){if(x.fecha===f&&x.hora){var a=toMin(x.hora);busy.push({a:a,b:a+solDur(x)})}});
   return state.config.horarios.filter(function(o){
     var m=toMin(o.h);if(m<minStart)return false;
-    return !busy.some(function(c){var a=toMin(c.hora),b=a+(+c.duracion||60);return m<b&&a<m+minDur});
+    return !busy.some(function(c){return m<c.b&&c.a<m+minDur});
   });
 }
 function hCorta(hh){var m=toMin(hh),h=Math.floor(m/60),mi=m%60;return (h%12||12)+(mi?':'+pad(mi):'')+(h>=12?'pm':'am')}
