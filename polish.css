@@ -1,0 +1,114 @@
+/* Steff Beauty Studio · acabado "esmalte": rosa pétalo, brillo de gel y toques dorados.
+   Se carga después de los estilos de cada página y solo cambia la apariencia. */
+:root{
+  --bg:#fff1f5; --surface:#fffbfc; --ink:#2b1522; --muted:#85626f; --line:#f4d9e3;
+  --accent:#c93374; --accent-ink:#ffffff; --soft:#fde2ec; --lila:#efe2f8; --oro:#d7a35a;
+  --polish:linear-gradient(180deg,#ea5c98 0%,#c93374 100%);
+  --shadow:0 10px 30px -14px rgba(201,51,116,.38);
+  --font-display:'Fraunces','Iowan Old Style','Palatino Linotype',Georgia,serif;
+  --radius:18px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#170f16; --surface:#221721; --ink:#fdeef4; --muted:#bfa0ae; --line:#3d2837;
+    --accent:#ff8fbb; --accent-ink:#2b0a18; --soft:#35202e; --lila:#2e2238; --oro:#e8bd7e;
+    --polish:linear-gradient(180deg,#ffa6c9 0%,#f0709f 100%);
+    --shadow:0 10px 30px -14px rgba(0,0,0,.7);
+  }
+}
+body{
+  font-family:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  background:
+    radial-gradient(760px 420px at 92% -8%,rgba(255,196,219,.75),transparent 62%),
+    radial-gradient(640px 460px at -8% 6%,rgba(228,208,246,.8),transparent 58%),
+    var(--bg);
+  background-attachment:fixed;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) body{background:
+    radial-gradient(700px 420px at 92% -8%,rgba(255,143,187,.14),transparent 62%),
+    radial-gradient(600px 440px at -8% 6%,rgba(160,120,220,.14),transparent 58%),var(--bg);background-attachment:fixed}
+}
+h1,h2,h3,.brand h1,.stat strong,.cal-head h2,.day-head h2,.modal-head h2{font-family:var(--font-display);font-variation-settings:"SOFT" 100,"opsz" 48;font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.01em}
+
+/* Botones: brillo de gel */
+.btn{transition:transform .12s ease,box-shadow .15s ease,border-color .15s ease}
+.btn:active{transform:translateY(1px)}
+.btn.primary,#send,#waBtn{
+  background:var(--polish);border-color:transparent;color:var(--accent-ink);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.08),0 8px 18px -8px rgba(201,51,116,.75)}
+.btn.primary:hover{filter:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 0 rgba(0,0,0,.08),0 12px 22px -8px rgba(201,51,116,.85)}
+.btn:disabled{box-shadow:none}
+
+/* Cabecera de la agenda */
+header.top{
+  background:linear-gradient(120deg,var(--surface) 0%,var(--soft) 100%);
+  border:1px solid var(--line);border-radius:26px;padding:18px 22px;margin-bottom:18px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+header.top::after{content:"";position:absolute;right:-40px;top:-60px;width:190px;height:190px;border-radius:50%;
+  background:radial-gradient(circle,rgba(215,163,90,.28),transparent 66%);pointer-events:none}
+.brand h1{font-size:2rem;font-weight:600}
+.brand svg{width:54px;height:38px;filter:drop-shadow(0 4px 6px rgba(201,51,116,.28))}
+
+/* Resumen */
+.stat{border-radius:var(--radius);box-shadow:var(--shadow);border-color:transparent;background:var(--surface);position:relative;overflow:hidden}
+.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--polish)}
+.stat strong{font-size:1.9rem;font-weight:600}
+
+/* Pestañas en cápsulas */
+.tabs{border-bottom:0;gap:6px;padding:5px;background:var(--surface);border-radius:999px;border:1px solid var(--line);overflow-x:auto;width:fit-content;max-width:100%;box-shadow:var(--shadow)}
+.tab{border:0;margin:0;border-radius:999px;padding:9px 16px;white-space:nowrap;transition:background .15s}
+.tab:hover{background:var(--soft)}
+.tab[aria-selected="true"]{background:var(--polish);color:var(--accent-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 14px -8px rgba(201,51,116,.8)}
+
+/* Paneles y tarjetas */
+.panel,.modal,.client,.gate .box{border-radius:22px;border-color:transparent;box-shadow:var(--shadow)}
+.modal{border:1px solid var(--line)}
+.cita{border-radius:16px;border-color:var(--line);border-left-width:6px;box-shadow:0 6px 18px -14px rgba(201,51,116,.5)}
+.c-note{background:var(--lila);color:var(--ink)}
+.chip{padding:3px 10px}
+
+/* Calendario: días como uñas */
+.day{border-radius:20px 20px 14px 14px;background:var(--surface);border:1px solid var(--line)}
+.day:hover{border-color:var(--accent);transform:translateY(-1px)}
+.day.sel{background:var(--polish);border-color:transparent;color:var(--accent-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 16px -8px rgba(201,51,116,.8)}
+.day.today .n{background:var(--oro);color:#2b1522}
+.day.sel.today .n{background:rgba(255,255,255,.28);color:var(--accent-ink)}
+.cal-head h2{font-size:1.5rem}.cal-head h2::first-letter{text-transform:uppercase}
+.stats{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+.icon-btn{background:var(--surface);box-shadow:0 4px 10px -6px rgba(201,51,116,.5)}
+
+input[type=time],input[type=text],input[type=tel],input[type=date],input[type=number],input[type=search],select.fld,select,textarea{
+  background:var(--surface);border-radius:14px;border:1.5px solid var(--line);padding:11px 13px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px rgba(201,51,116,.16)}
+.seg button[aria-pressed="true"]{background:var(--polish);color:var(--accent-ink);border-color:transparent}
+.toast{background:var(--ink);box-shadow:var(--shadow)}
+.banner{border-radius:20px;background:linear-gradient(120deg,#fff3dc,#ffe3ec);border-color:var(--oro)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .banner{background:linear-gradient(120deg,#3a2d12,#35202e)}}
+
+/* ---------- Página de reservas ---------- */
+.wrap{max-width:600px}
+header:not(.top){
+  flex-direction:column;align-items:flex-start;gap:6px;padding:26px 24px 24px;margin-bottom:16px;border-radius:30px;
+  background:linear-gradient(140deg,#ffd3e4 0%,#f6dcf6 55%,#fff0d8 100%);border:1px solid rgba(255,255,255,.7);box-shadow:var(--shadow);position:relative;overflow:hidden}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) header:not(.top){background:linear-gradient(140deg,#3b2133 0%,#2c2140 60%,#3a2d1d 100%);border-color:var(--line)}}
+header:not(.top) svg{width:64px;height:44px;filter:drop-shadow(0 6px 8px rgba(201,51,116,.3))}
+header:not(.top) h1{font-size:2.2rem;font-weight:600;line-height:1}
+header:not(.top) p{font-size:1rem;margin:2px 0 0}
+header:not(.top)::after{content:"✦";position:absolute;right:22px;top:16px;font-size:1.6rem;color:var(--oro);opacity:.9}
+.card{border-radius:26px;border-color:transparent;box-shadow:var(--shadow);padding:22px}
+form{counter-reset:paso;gap:16px}
+.step{counter-increment:paso;display:flex;align-items:center;gap:10px;font-size:1.15rem;font-weight:600;margin:10px 0 -2px}
+.step::before{content:counter(paso);width:28px;height:28px;border-radius:50%;background:var(--polish);color:var(--accent-ink);display:grid;place-items:center;font:600 .9rem var(--font-display);box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+.step:first-child{margin-top:0}
+.slot{border-radius:16px 16px 12px 12px;background:var(--surface);transition:transform .12s}
+.slot:hover{transform:translateY(-1px)}
+.slot[aria-checked="true"]{background:var(--polish);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 14px -8px rgba(201,51,116,.8)}
+.cards .cd{border-radius:18px;border-width:2px;border-color:transparent;box-shadow:0 8px 20px -14px rgba(201,51,116,.6);background:var(--surface)}
+.cards .cd img{height:132px}
+.cards .cd[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 3px rgba(201,51,116,.2),0 10px 22px -12px rgba(201,51,116,.8)}
+.cards .cd strong{font-family:var(--font-display);font-size:1rem;font-weight:600}
+.note{background:var(--lila);border-radius:16px;padding:12px 14px}
+#send{padding:15px 20px;font-size:1.05rem}
+.done h2{font-size:1.8rem}
+.done dl{background:var(--soft);border-radius:18px;padding:14px 18px}
+@media (prefers-reduced-motion:reduce){.btn,.day,.slot{transition:none!important;transform:none!important}}

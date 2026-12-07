@@ -8,7 +8,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,500..700,0..100&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   /* Una sola columna: encabezado de marca, formulario en pasos y confirmación. */
@@ -31,6 +31,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 header{display:flex;align-items:center;gap:12px;padding:8px 0 18px}
 header svg{width:46px;height:32px;flex:none}
 h1{font-family:var(--font-display);font-size:1.6rem;line-height:1.05;margin:0}
+h2.step{font-size:1.1rem;margin:0}
 header p{margin:4px 0 0;color:var(--muted);font-size:.9rem}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
 form{display:flex;flex-direction:column;gap:14px}
@@ -64,6 +65,7 @@ textarea{min-height:76px;resize:vertical}
 .done dt{color:var(--muted)}
 .done dd{margin:0;font-weight:600}
 </style>
+<link rel="stylesheet" href="polish.css">
 </head>
 <body>
 <div class="wrap">
@@ -75,15 +77,19 @@ textarea{min-height:76px;resize:vertical}
   <section class="card" id="formCard">
     <div class="msg err" id="loadErr" hidden></div>
     <form id="form" novalidate>
+      <h2 class="step">Tus datos</h2>
       <div><label for="nombre">Tu nombre</label><input type="text" id="nombre" autocomplete="name" maxlength="80" required></div>
       <div><label for="tel">Tu WhatsApp</label><input type="tel" id="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 300 123 4567" required>
         <div class="hint">Por aquí te confirmamos la cita.</div></div>
+      <h2 class="step">Tu servicio</h2>
       <div><label for="svc">Servicio</label><select id="svc"></select><div class="hint" id="arteNote"></div>
         <div class="cards" id="cards" hidden></div></div>
+      <h2 class="step">Día y hora</h2>
       <div><label for="fecha">Día</label><input type="date" id="fecha" required></div>
       <div><span class="lbl" id="slotsLbl">Hora disponible</span>
         <div class="slots" id="slots" role="radiogroup" aria-labelledby="slotsLbl"></div>
         <div class="hint" id="slotsHint">Elige un día para ver los horarios libres.</div></div>
+      <h2 class="step">Tu diseño</h2>
       <div><label for="notas">Notas (opcional)</label><textarea id="notas" maxlength="300" placeholder="Forma de uña, diseño, referencias…"></textarea></div>
       <div><span class="lbl">Foto del diseño que quieres (opcional)</span>
         <input type="file" id="fotos" accept="image/*" multiple hidden>
@@ -91,6 +97,7 @@ textarea{min-height:76px;resize:vertical}
         <div class="hint">Hasta 3 imágenes de referencia. Así Stefany prepara tu diseño antes de la cita.</div>
         <div class="thumbs" id="thumbs"></div></div>
       <div class="hp" aria-hidden="true"><label for="web">No llenar</label><input type="text" id="web" tabindex="-1" autocomplete="off"></div>
+      <h2 class="step">Confirmación</h2>
       <div class="note" id="abonoNote">Tu cita queda <strong>pendiente</strong> hasta que te confirmemos por WhatsApp. Para confirmarla se pide un abono de <strong id="abonoVal">$20.000</strong>, que se descuenta del valor del servicio.</div>
       <div class="msg err" id="formErr" hidden></div>
       <button class="btn" id="send" type="submit" disabled>Pedir mi cita</button>
