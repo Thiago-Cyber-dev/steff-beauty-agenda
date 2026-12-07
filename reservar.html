@@ -71,7 +71,7 @@ textarea{min-height:76px;resize:vertical}
       <div><label for="nombre">Tu nombre</label><input type="text" id="nombre" autocomplete="name" maxlength="80" required></div>
       <div><label for="tel">Tu WhatsApp</label><input type="tel" id="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 300 123 4567" required>
         <div class="hint">Por aquí te confirmamos la cita.</div></div>
-      <div><label for="svc">Servicio</label><select id="svc"></select></div>
+      <div><label for="svc">Servicio</label><select id="svc"></select><div class="hint" id="arteNote"></div></div>
       <div><label for="fecha">Día</label><input type="date" id="fecha" required></div>
       <div><span class="lbl" id="slotsLbl">Hora disponible</span>
         <div class="slots" id="slots" role="radiogroup" aria-labelledby="slotsLbl"></div>
@@ -134,10 +134,15 @@ function init(){
 }
 function fillServices(){
   var sel=$('svc'),cur=sel.value;sel.replaceChildren();
-  (av.servicios||[]).forEach(function(s){var o=document.createElement('option');o.value=s.n;o.textContent=s.n+' ('+s.d+' min)';sel.append(o)});
+  var groups={},order=[];
+  (av.servicios||[]).forEach(function(s){var g=s.g||'Servicios';if(!groups[g]){groups[g]=document.createElement('optgroup');groups[g].label=g;order.push(g)}
+    var o=document.createElement('option');o.value=s.n;o.textContent=s.n+(s.p?' · '+money(s.p):'')+' ('+s.d+' min)';groups[g].append(o)});
+  order.forEach(function(g){sel.append(groups[g])});
   if(cur)sel.value=cur;
   $('abonoVal').textContent=money(av.abono||20000);
+  var ex=$('arteNote');if(ex)ex.textContent=av.arte?'Dijes o dibujos (nail art): '+money(av.arte)+' cada uno, se suman al valor del servicio.':'';
 }
+
 function svc(){var n=$('svc').value;return (av&&av.servicios||[]).filter(function(s){return s.n===n})[0]}
 function freeSlots(date,dur){
   var now=new Date(),res=[];

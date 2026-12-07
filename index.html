@@ -99,6 +99,12 @@ header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:8px 0
 .c-name{font-weight:600;font-size:1.02rem;margin:0}
 .c-meta{color:var(--muted);font-size:.88rem;margin:2px 0 0}
 .thumbs-big{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.thumbs-big img{max-width:150px;max-height:150px;border-radius:10px;display:block;object-fit:cover}
+.svc-head,.svc-row{display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr auto auto;gap:8px;align-items:center}
+.svc-head{font-size:.78rem;font-weight:600;color:var(--muted);padding:0 2px 4px}
+.svc-row{padding:6px 0;border-top:1px solid var(--line)}
+.svc-on{display:flex;gap:6px;align-items:center;font-size:.84rem;white-space:nowrap}
+.svc-on input{width:auto}
+@media(max-width:760px){.svc-head{display:none}.svc-row{grid-template-columns:1fr 1fr;padding:12px 0}.svc-n{grid-column:1/-1}}
 .c-note{font-size:.86rem;margin:6px 0 0;padding:6px 10px;background:var(--soft);border-radius:8px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chip{font-size:.74rem;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--warn-bg);color:var(--warn)}
@@ -203,11 +209,26 @@ textarea{resize:vertical;min-height:70px}
 <script>
 (function(){
 'use strict';
-var SERVICES=[
-  {n:'Uñas acrílicas',d:150,u:1},{n:'Relleno acrílico',d:105,u:1},{n:'Semipermanente',d:60,u:1},
-  {n:'Manicure tradicional',d:45,u:1},{n:'Pedicure',d:75,u:1},{n:'Diseño / nail art',d:30,u:1},
-  {n:'Retiro de uñas',d:30,u:1},{n:'Cejas',d:45},{n:'Pestañas',d:90},{n:'Otro servicio',d:60}
-];
+var GRUPOS=['Uñas','Pestañas','Otros'];
+var NAIL_ART_DEFAULT=5000;
+/* Lista inicial de servicios. Se puede editar en la pestaña Precios (g=grupo, p=precio, d=minutos, u=elige forma de uña). */
+function defaultServices(){
+  var u=function(n,p,d){return {n:n,g:'Uñas',p:p,d:d,u:1,a:1}},l=function(n,p,d){return {n:n,g:'Pestañas',p:p,d:d,a:1}};
+  return [
+    u('Semipermanente',50000,60),u('Base rubber + Semipermanente',60000,75),u('Dipping',60000,75),
+    u('Baño en acrílico o poly gel',90000,120),
+    u('Acrílicas largo #1',90000,150),u('Acrílicas largo #2',95000,150),u('Acrílicas largo #3',110000,150),u('Acrílicas largo #4',120000,150),
+    u('Poly gel largo #1',80000,150),u('Poly gel largo #2',90000,150),u('Poly gel largo #3',95000,150),u('Poly gel largo #4',100000,150),
+    u('Retoque de acrílico',90000,120),u('Retoque de poly gel',85000,120),
+    u('Soft gel cualquier largo',90000,150),u('Retoque de soft gel',85000,120),
+    u('Retiro de acrílico, poly gel o soft gel',15000,30),u('Retiro de semipermanente',10000,20),u('Reparación de uña',10000,20),
+    l('Aura',90000,120),l('Hawaiano',90000,120),l('Griego',95000,120),l('Wispy',100000,120),l('Megavolumen',120000,150),l('Egipcio',100000,120),
+    {n:'Cejas',g:'Otros',p:0,d:45,a:1},{n:'Otro servicio',g:'Otros',p:0,d:60,a:1}
+  ];
+}
+function SV(){return state.config.servicios}
+function svcActivos(){return SV().filter(function(x){return x.a!==0})}
+function svcObj(n){return SV().filter(function(x){return x.n===n})[0]}
 var FORMAS=['Stiletto','Coffin','Square','Almond'];
 var ESTADOS=[['pendiente','Pendiente'],['confirmada','Confirmada'],['realizada','Realizada'],['cancelada','Cancelada']];
 var SLOT_START=8*60, SLOT_END=20*60;
@@ -262,6 +283,8 @@ function cfg(c){
   if(!c.gcalHora)c.gcalHora='17:00';
   if(!c.digests||typeof c.digests!=='object')c.digests={};
   if(!Array.isArray(c.gcalTrash))c.gcalTrash=[];
+  if(!Array.isArray(c.servicios)||!c.servicios.length)c.servicios=defaultServices();
+  if(typeof c.nailArt!=='number'||c.nailArt<0)c.nailArt=NAIL_ART_DEFAULT;
   return c;
 }
 function clean(d){
@@ -458,7 +481,7 @@ function renderStats(){
 function stat(l,v,s){return h('div',{class:'stat'},h('span',{text:l}),h('strong',{text:String(v)}),h('small',{text:s}))}
 
 function renderTabs(){
-  var tabs=[['calendario','Calendario'],['recordatorios','Recordatorios'],['citas','Todas las citas'],['clientes','Clientes ('+state.clientes.length+')']];
+  var tabs=[['calendario','Calendario'],['recordatorios','Recordatorios'],['citas','Todas las citas'],['clientes','Clientes ('+state.clientes.length+')'],['precios','Precios']];
   if(fb.db)tabs.splice(1,0,['solicitudes','Solicitudes ('+(store.solicitudes||[]).length+')']);
   document.getElementById('tabs').replaceChildren.apply(document.getElementById('tabs'),tabs.map(function(t){
     return h('button',{class:'tab',role:'tab',type:'button','aria-selected':String(ui.tab===t[0]),onclick:function(){ui.tab=t[0];render()},text:t[1]});
@@ -471,6 +494,7 @@ function renderView(){
   else if(ui.tab==='solicitudes')v.replaceChildren(viewSolicitudes());
   else if(ui.tab==='recordatorios')v.replaceChildren(viewRecordatorios());
   else if(ui.tab==='citas')v.replaceChildren(viewCitas());
+  else if(ui.tab==='precios')v.replaceChildren(viewPrecios());
   else v.replaceChildren(viewClientes());
 }
 
@@ -817,7 +841,7 @@ function gcalPanel(){
 
 
 /* Solicitudes de clientas y página pública de reservas */
-function svcByName(n){return SERVICES.filter(function(x){return x.n===n})[0]||{n:n||'Otro servicio',d:60}}
+function svcByName(n){return svcObj(n)||{n:n||'Otro servicio',d:60,p:0}}
 var pub={timer:null,last:''};
 function schedulePublish(){
   if(!fb.db||store.mode!=='nube')return;
@@ -834,7 +858,7 @@ function publishDisponibilidad(){
     if(!x.fecha||!x.hora||x.fecha<t)return;
     occ.push({f:x.fecha,d:toMin(x.hora),h:toMin(x.hora)+svcByName(x.servicio).d});
   });
-  var data={ocupado:occ,servicios:SERVICES.map(function(x){return {n:x.n,d:x.d}}),contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
+  var data={ocupado:occ,servicios:svcActivos().map(function(x){return {n:x.n,d:x.d,p:+x.p||0,g:x.g||'Otros'}}),arte:+state.config.nailArt||0,contacto:digitsOf(state.config.contactoPublico||''),inicio:SLOT_START,fin:SLOT_END,abono:ABONO};
   var sig=JSON.stringify(data);if(sig===pub.last)return;
   pub.last=sig;data.actualizada=new Date().toISOString();
   fb.db.collection('publico').doc('disponibilidad').set(data).catch(function(){pub.last=''});
@@ -860,7 +884,7 @@ function aceptarSolicitud(x){
   if(!client){client={id:uid(),nombre:name,telefono:x.telefono||'',notas:''};state.clientes.push(client)}
   else if(x.telefono&&!client.telefono)client.telefono=x.telefono;
   var sv=svcByName(x.servicio);
-  var c={id:uid(),clienteId:client.id,servicio:sv.n,duracion:sv.d,fecha:x.fecha,hora:x.hora,precio:0,abono:ABONO,abonoOk:false,forma:'',
+  var c={id:uid(),clienteId:client.id,servicio:sv.n,duracion:sv.d,fecha:x.fecha,hora:x.hora,precio:+sv.p||0,abono:ABONO,abonoOk:false,forma:'',
     notas:x.notas||'',estado:'pendiente',historial:[],creada:new Date().toISOString(),origen:'web'};
   var imgs=(x.imagenes||[]).filter(function(u){return typeof u==='string'});
   if(imgs.length){c.diseno=imgs.length;fb.db.collection('disenos').doc(c.id).set({imagenes:imgs}).catch(function(){toast('No se pudieron guardar las fotos del diseño.')})}
@@ -912,6 +936,47 @@ function viewSolicitudes(){
   }):[h('div',{class:'empty'},h('p',{text:'No hay solicitudes nuevas.'}))];
   return h('div',{class:'split'},h('div',{class:'stack'},info),
     h('section',{class:'panel','aria-label':'Solicitudes'},h('div',{class:'day-head'},h('h2',{text:'Solicitudes nuevas'})),h('div',{class:'list'},rows)));
+}
+
+/* Precios y servicios (editables) */
+function viewPrecios(){
+  var changed=function(){save();schedulePublish()};
+  var list=SV();
+  var ctl=function(attrs){return h('input',attrs)};
+  var rows=list.map(function(x,i){
+    var nm=ctl({type:'text',value:x.n,'aria-label':'Nombre del servicio',onchange:function(e){
+      var v=e.target.value.trim();if(!v){e.target.value=x.n;return}
+      if(list.some(function(o,k){return k!==i&&o.n===v})){toast('Ya existe un servicio con ese nombre');e.target.value=x.n;return}
+      x.n=v;changed()}});
+    var pr=ctl({type:'number',min:'0',step:'1000',value:String(x.p||0),'aria-label':'Precio',onchange:function(e){x.p=Math.max(0,+e.target.value||0);changed();toast('Precio guardado')}});
+    var du=h('select',{class:'fld','aria-label':'Duración',onchange:function(e){x.d=+e.target.value;changed()}},
+      durOptions().map(function(o){if(o.value===String(x.d))o.selected=true;return o}));
+    var gr=h('select',{class:'fld','aria-label':'Grupo',onchange:function(e){x.g=e.target.value;x.u=e.target.value==='Uñas'?1:0;changed()}},
+      GRUPOS.map(function(g){return h('option',{value:g,text:g,selected:(x.g||'Otros')===g})}));
+    var on=h('input',{type:'checkbox',checked:x.a!==0,'aria-label':'Visible para clientas',onchange:function(e){x.a=e.target.checked?1:0;changed()}});
+    var armed=false;
+    var del=h('button',{class:'btn small danger',type:'button',onclick:function(e){
+      if(!armed){armed=true;e.target.textContent='¿Seguro?';return}
+      list.splice(i,1);changed();render();
+    },text:'Quitar'});
+    return h('div',{class:'svc-row'},h('div',{class:'svc-n'},nm),h('div',{},pr),h('div',{},du),h('div',{},gr),h('label',{class:'svc-on'},on,h('span',{text:'Visible'})),h('div',{},del));
+  });
+  var art=ctl({type:'number',min:'0',step:'500',id:'pArt',value:String(state.config.nailArt||0),onchange:function(e){state.config.nailArt=Math.max(0,+e.target.value||0);changed();toast('Guardado')}});
+  var add=h('button',{class:'btn primary',type:'button',onclick:function(){
+    var n='Servicio nuevo',k=1;while(list.some(function(o){return o.n===n}))n='Servicio nuevo '+(++k);
+    list.push({n:n,g:'Uñas',p:0,d:60,u:1,a:1});changed();render();
+  },text:'+ Agregar servicio'});
+  var rst=h('button',{class:'btn danger',type:'button',onclick:function(e){
+    if(!rst.classList.contains('armed')){rst.classList.add('armed');rst.textContent='Confirmar: volver a la lista original';return}
+    state.config.servicios=defaultServices();state.config.nailArt=NAIL_ART_DEFAULT;changed();render();toast('Lista original restaurada');
+  },text:'Restaurar lista original'});
+  return h('section',{class:'panel','aria-label':'Precios'},
+    h('div',{class:'day-head'},h('h2',{text:'Servicios y precios'})),
+    h('p',{class:'gc-help',text:'Edita nombres, precios y duraciones cuando cambien. Los cambios se guardan solos y se ven en la página de reservas. Las citas ya agendadas conservan su precio. "Visible" decide si la clienta puede elegir ese servicio.'}),
+    h('div',{class:'row-inline'},h('div',{style:'max-width:260px'},h('label',{for:'pArt',text:'Dije o dibujo (nail art), precio c/u'}),art)),
+    h('div',{class:'svc-head'},h('span',{text:'Servicio'}),h('span',{text:'Precio'}),h('span',{text:'Duración'}),h('span',{text:'Grupo'}),h('span',{text:''}),h('span',{text:''})),
+    h('div',{class:'svc-list'},rows),
+    h('div',{class:'acts',style:'margin-top:14px'},add,rst));
 }
 
 /* Todas las citas */
@@ -1007,20 +1072,27 @@ function durOptions(){
 function openCitaForm(cita,preset){
   var isNew=!cita,c=cita||{},p=preset||{};
   var cl=cita?clientOf(cita):(p.clienteId?state.clientes.filter(function(x){return x.id===p.clienteId})[0]:null)||{nombre:'',telefono:''};
-  var svc=c.servicio||SERVICES[2].n;
+  var svc=c.servicio||(svcActivos()[0]||SV()[0]).n;
   var dl=h('datalist',{id:'fClientesList'},state.clientes.map(function(x){return h('option',{value:x.nombre})}));
   var fName=h('input',{type:'text',id:'fName',list:'fClientesList',autocomplete:'off',required:true,value:cl.nombre,placeholder:'Nombre de la persona'});
   var fPhone=h('input',{type:'tel',id:'fPhone',value:cl.telefono||'',placeholder:'Ej. 300 123 4567'});
-  var fSvc=h('select',{class:'fld',id:'fSvc',value:svc},SERVICES.map(function(s){return h('option',{value:s.n,text:s.n+' ('+s.d+' min)'})}));
-  var fDur=h('select',{class:'fld',id:'fDur',value:String(c.duracion||SERVICES[2].d)},durOptions());
+  var fSvc=h('select',{class:'fld',id:'fSvc',value:svc},svcActivos().concat(c.servicio&&!svcActivos().some(function(x){return x.n===c.servicio})?[svcByName(c.servicio)]:[]).map(function(s){return h('option',{value:s.n,text:s.n+(s.p?' · '+money(s.p):'')+' ('+s.d+' min)'})}));
+  var fDur=h('select',{class:'fld',id:'fDur',value:String(c.duracion||(svcObj(svc)||{d:60}).d)},durOptions());
   var fDate=h('input',{type:'date',id:'fDate',required:true,value:c.fecha||p.fecha||ui.sel});
   var fTime=h('select',{class:'fld',id:'fTime',value:c.hora||'10:00'},timeOptions(c.hora));
   var fForma=h('select',{class:'fld',id:'fForma',value:c.forma||''},[h('option',{value:'',text:'Sin definir'})].concat(FORMAS.map(function(x){return h('option',{value:x,text:x})})));
   var formaBox=field('Forma de uña','fForma',fForma,'full');
-  function toggleForma(){var sv=SERVICES.filter(function(x){return x.n===fSvc.value})[0];formaBox.style.display=(sv&&sv.u)?'':'none'}
+  function toggleForma(){var sv=svcObj(fSvc.value);formaBox.style.display=(sv&&sv.u)?'':'none'}
   var fAbono=h('input',{type:'number',id:'fAbono',min:'0',step:'any',value:String(c.abono===undefined?ABONO:c.abono)});
   var fAbonoOk=h('select',{class:'fld',id:'fAbonoOk',value:c.abonoOk?'1':'0'},[h('option',{value:'0',text:'No recibido'}),h('option',{value:'1',text:'Recibido'})]);
   var fPrice=h('input',{type:'number',id:'fPrice',min:'0',step:'any',value:c.precio||'',placeholder:'Ej. 120000'});
+  var fArt=h('input',{type:'number',id:'fArt',min:'0',step:'1',value:String(c.arte||0)});
+  var lastAuto=null;
+  function autoPrice(){
+    var s=svcObj(fSvc.value),v=((s&&+s.p)||0)+(+fArt.value||0)*(+state.config.nailArt||0);
+    if(fPrice.value===''||+fPrice.value===lastAuto){fPrice.value=v>0?String(v):'';}
+    lastAuto=v>0?v:null;
+  }
   var fState=h('select',{class:'fld',id:'fState',value:c.estado||'pendiente'},ESTADOS.map(function(e){return h('option',{value:e[0],text:e[1]})}));
   var fNotes=h('textarea',{id:'fNotes',placeholder:'Diseño, color, alergias, referencias…',value:c.notas||''});
   var info=h('div',{id:'fInfo',role:'status','aria-live':'polite',class:'full',style:'display:contents'});
@@ -1038,8 +1110,9 @@ function openCitaForm(cita,preset){
     }
   }
   fSvc.addEventListener('change',function(){
-    var s=SERVICES.filter(function(x){return x.n===fSvc.value})[0];if(s)fDur.value=String(s.d);toggleForma();refreshConflict();
+    var s=svcObj(fSvc.value);if(s)fDur.value=String(s.d);toggleForma();autoPrice();refreshConflict();
   });
+  fArt.addEventListener('change',autoPrice);
   [fDur,fDate,fTime].forEach(function(x){x.addEventListener('change',refreshConflict)});
   fName.addEventListener('change',function(){
     var m=state.clientes.filter(function(x){return norm(x.nombre)===norm(fName.value)})[0];
@@ -1062,7 +1135,7 @@ function openCitaForm(cita,preset){
     if(!client){client={id:uid(),nombre:name,telefono:'',notas:''};state.clientes.push(client)}
     if(fPhone.value.trim())client.telefono=fPhone.value.trim();
     var data={clienteId:client.id,servicio:fSvc.value,duracion:+fDur.value,fecha:fDate.value,hora:fTime.value,
-      abono:fAbono.value===''?ABONO:+fAbono.value,abonoOk:fAbonoOk.value==='1',forma:fForma.value,precio:fPrice.value===''?0:+fPrice.value,notas:fNotes.value.trim(),estado:fState.value};
+      abono:fAbono.value===''?ABONO:+fAbono.value,abonoOk:fAbonoOk.value==='1',forma:fForma.value,precio:fPrice.value===''?0:+fPrice.value,arte:+fArt.value||0,notas:fNotes.value.trim(),estado:fState.value};
     if(isNew){
       data.id=uid();data.historial=[];data.creada=new Date().toISOString();
       state.citas.push(data);ui.sel=data.fecha;ui.month=firstOfMonth(parseYmd(data.fecha));
@@ -1083,7 +1156,7 @@ function openCitaForm(cita,preset){
     field('Fecha','fDate',fDate),
     field('Hora','fTime',fTime),
     field('Duración','fDur',fDur),
-    field('Valor total','fPrice',fPrice),field('Abono','fAbono',fAbono),field('Abono recibido','fAbonoOk',fAbonoOk),formaBox,
+    field('Valor total','fPrice',fPrice,'','Se llena solo con el precio del servicio; puedes cambiarlo.'),field('Dijes / dibujos (nail art)','fArt',fArt,'','+'+money(state.config.nailArt||0)+' cada uno'),field('Abono','fAbono',fAbono),field('Abono recibido','fAbonoOk',fAbonoOk),formaBox,
     isNew?null:field('Estado','fState',fState,'full'),
     field('Notas','fNotes',fNotes,'full'),
     info,err,
@@ -1164,7 +1237,7 @@ function loadExamples(){
   var ids=people.map(function(p){var o={id:uid(),nombre:p[0],telefono:p[1],notas:'',ejemplo:true};state.clientes.push(o);return o.id});
   var plan=[[0,0,'10:00',1,'confirmada'],[0,1,'12:00',3,'pendiente'],[0,3,'15:30',4,'pendiente'],[1,2,'09:30',3,'confirmada'],[2,4,'11:00',5,'pendiente'],[-3,0,'16:00',1,'realizada'],[4,1,'14:00',2,'pendiente']];
   plan.forEach(function(r){
-    var s=SERVICES[r[3]];
+    var s=SV()[r[3]%SV().length];
     state.citas.push({id:uid(),clienteId:ids[r[1]],servicio:s.n,duracion:s.d,fecha:addDays(t,r[0]),hora:r[2],forma:s.u&&s.d>=100?FORMAS[r[1]%4]:'',precio:s.d>=100?150000:60000,
       notas:r[3]===2?'Francés con moño blanco':'',estado:r[4],historial:[],ejemplo:true,creada:new Date().toISOString()});
   });
