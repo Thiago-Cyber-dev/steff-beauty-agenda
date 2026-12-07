@@ -653,6 +653,16 @@ function summaryText(day){
     return (i+1)+'. '+fmt12(toMin(c.hora))+' · '+cl.nombre+' · '+c.servicio+(cl.telefono?' · '+cl.telefono:'');
   }).join('\n');
 }
+function autoPanel(){
+  var on=state.config.autoWA===true;
+  var chk=h('input',{type:'checkbox',id:'autoWA',checked:on,onchange:function(e){state.config.autoWA=e.target.checked;save();render();toast(e.target.checked?'Envío automático activado':'Envío automático apagado')}});
+  var hr=h('input',{type:'time',id:'autoHora',value:state.config.recordatorioHora||'10:00',onchange:function(e){if(e.target.value){state.config.recordatorioHora=e.target.value;save();toast('Guardado')}}});
+  return h('section',{class:'panel','aria-label':'Envío automático por WhatsApp'},
+    h('div',{class:'day-head'},h('h2',{text:'Envío automático por WhatsApp'})),
+    h('p',{class:'gc-help',text:'Con el envío automático, las clientas reciben solas, desde el WhatsApp Business del estudio: el aviso de abono al aceptar una solicitud, el recordatorio del día anterior y el de pocos minutos antes. Requiere haber hecho la configuración de AUTOMATIZACION.md (una sola vez).'}),
+    h('label',{class:'svc-on',for:'autoWA',style:'margin-bottom:10px;font-size:.95rem'},chk,h('span',{text:on?'Activado: no hace falta enviar nada a mano':'Apagado: los mensajes se envían tocando los botones'})),
+    h('div',{class:'row-inline'},h('div',{},h('label',{for:'autoHora',text:'Hora del recordatorio del día anterior'}),hr)));
+}
 function viewRecordatorios(){
   var day=ui.rdate,list=activeOn(day),text=summaryText(day);
   var tipoSeg=h('div',{class:'seg',role:'group','aria-label':'Tipo de recordatorio',style:'margin-bottom:12px'},
@@ -691,7 +701,7 @@ function viewRecordatorios(){
         h('div',{},h('label',{for:'rdPhone',text:'Tu WhatsApp'}),pIn)),
       h('div',{class:'sumbox',text:text}),
       h('div',{class:'acts'},self,copy)),
-    gcalPanel()),
+    autoPanel(),gcalPanel()),
     h('section',{class:'panel','aria-label':'Recordatorios a clientes'},
       h('div',{class:'day-head'},h('h2',{text:fmtLong(day)})),
       h('div',{},rows)));
@@ -897,7 +907,7 @@ function aceptarSolicitud(x){
   if(imgs.length){c.diseno=imgs.length;fb.db.collection('disenos').doc(c.id).set({imagenes:imgs}).catch(function(){toast('No se pudieron guardar las fotos del diseño.')})}
   state.citas.push(c);
   var wa=waLink(c,'confirmar');
-  if(wa)window.open(wa,'_blank','noopener');
+  if(wa&&state.config.autoWA!==true)window.open(wa,'_blank','noopener');
   fb.db.collection('solicitudes').doc(x.id).delete().catch(function(){toast('No se pudo borrar la solicitud. Intenta de nuevo.')});
   ui.sel=c.fecha;ui.month=firstOfMonth(parseYmd(c.fecha));
   commit('Cita agendada. Falta el abono.');
