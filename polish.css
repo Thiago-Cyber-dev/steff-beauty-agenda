@@ -206,3 +206,9 @@ header:not(.top) .logo-img{height:60px;max-width:200px}
 .cards.menu .cd span{flex-wrap:wrap;min-width:0;row-gap:2px}
 .cards.menu .cd strong{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
 .cards.menu .cd em{flex:none}
+
+/* Logo del estudio */
+.logo-img{height:56px;width:56px;max-width:none;object-fit:contain;border-radius:16px;background:var(--soft)}
+header:not(.top) .logo-img{height:84px;width:84px;border-radius:22px}
+.gate .logo-img{height:96px;width:96px;border-radius:24px}
+@media (max-width:600px){.logo-img{height:48px;width:48px;border-radius:14px}header:not(.top) .logo-img{height:72px;width:72px}}
