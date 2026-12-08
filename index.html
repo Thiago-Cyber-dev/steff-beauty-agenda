@@ -889,7 +889,26 @@ async function gcall(tool,input){
   var r=await fetch(url,{method:method,headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   if(r.status===401){clearToken();var e1=new Error('La conexión con Google Calendar venció (pulsa «Reconectar»)');e1.code='no_token';throw e1}
   if(method==='DELETE'&&(r.status===404||r.status===410||r.status===204||r.ok))return {};
-  if(!r.ok)throw new Error('Google Calendar respondió '+r.status);
+  if(!r.ok){
+    var info=null;try{info=(await r.json()).error}catch(x){}
+    var why=info&&((info.errors&&info.errors[0]&&info.errors[0].reason)||(info.details&&info.details[0]&&info.details[0].reason)||info.status)||'';
+    var hint={
+      accessNotConfigured:'la API de Google Calendar no está activada en el proyecto de Google Cloud',
+      SERVICE_DISABLED:'la API de Google Calendar no está activada en el proyecto de Google Cloud',
+      insufficientPermissions:'falta el permiso de Calendar: pulsa «Reconectar» y deja marcado el acceso a Calendar',
+      ACCESS_TOKEN_SCOPE_INSUFFICIENT:'falta el permiso de Calendar: pulsa «Reconectar» y deja marcado el acceso a Calendar',
+      forbiddenForServiceAccounts:'esta cuenta no puede crear eventos',
+      rateLimitExceeded:'demasiadas solicitudes, se reintentará más tarde',
+      userRateLimitExceeded:'demasiadas solicitudes, se reintentará más tarde',
+      quotaExceeded:'se agotó la cuota diaria de la API',
+      requiredAccessLevel:'esta cuenta no tiene permiso para editar ese calendario',
+      forbidden:'Google rechazó la solicitud (revisa el correo invitado o los permisos)'
+    }[why]||(info&&info.message)||'';
+    var e2=new Error('Google Calendar respondió '+r.status+(why?' ('+why+')':'')+(hint?': '+hint:''));
+    e2.code='gcal_'+r.status;e2.reason=why;
+    try{console.error('Google Calendar',r.status,info)}catch(x){}
+    throw e2;
+  }
   return await r.json();
 }
 function evId(p){return p&&(p.id||p.eventId||(p.event&&p.event.id))||null}
