@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#d4467f">
 <title>Reserva tu cita · Steff Beauty Studio</title>
+<link rel="manifest" href="manifest-reservar.webmanifest">
 <link rel="icon" href="img/logo.jpg" type="image/jpeg">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -441,6 +442,15 @@ $('again').addEventListener('click',function(){
 })();
 init();
 })();
+</script>
+<script>
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+(function(){var ev;addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;
+if(matchMedia('(display-mode: standalone)').matches)return;
+var b=document.createElement('button');b.textContent='📲 Instalar app';
+b.style.cssText='position:fixed;right:14px;bottom:14px;z-index:99;border:0;border-radius:999px;padding:12px 18px;background:#d4467f;color:#fff;font:600 15px system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25)';
+b.onclick=function(){ev.prompt();ev.userChoice.finally(function(){b.remove()})};document.body.appendChild(b)});
+addEventListener('appinstalled',function(){document.querySelectorAll('button').forEach(function(x){if(x.textContent==='📲 Instalar app')x.remove()})})})();
 </script>
 </body>
 </html>

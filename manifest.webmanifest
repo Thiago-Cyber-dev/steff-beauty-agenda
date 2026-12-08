@@ -1,7 +1,7 @@
 {
   "name": "Steff Beauty Studio · Agenda",
   "short_name": "Steff Beauty",
-  "start_url": "./",
+  "start_url": "./?app=1",
   "display": "standalone",
   "background_color": "#fff4f7",
   "theme_color": "#d4467f",
@@ -18,6 +18,14 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "./",
+  "scope": "./"
 }
