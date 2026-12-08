@@ -1,0 +1,22 @@
+name: Publicar en Firebase Hosting
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['automation/**', '*.md', 'firestore.rules']
+  workflow_dispatch:
+concurrency: hosting
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar archivos públicos
+        run: |
+          mkdir public
+          cp index.html reservar.html polish.css config.js sw.js icon.svg manifest.webmanifest manifest-reservar.webmanifest public/
+          cp -r img public/img
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: steffbeutty
+          channelId: live
