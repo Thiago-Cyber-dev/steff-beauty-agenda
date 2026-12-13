@@ -189,7 +189,7 @@ textarea{resize:vertical;min-height:70px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-<link rel="stylesheet" href="polish.css?v=7">
+<link rel="stylesheet" href="polish.css?v=8">
 <script>try{var t=localStorage.getItem("steffTheme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body>
@@ -349,6 +349,22 @@ function money(n){return '$'+Math.round(n).toLocaleString('es-CO')}
 function firstOfMonth(d){return new Date(d.getFullYear(),d.getMonth(),1)}
 function digitsOf(t){var d=String(t||'').replace(/\D/g,'');if(d.length===10&&d.charAt(0)==='3')d='57'+d;return d}
 function norm(s){return String(s||'').trim().toLowerCase()}
+/* Clientas: una persona = nombre + teléfono. Dos «Dayana» con teléfonos distintos son dos clientas. */
+function phoneKey(t){var d=String(t||'').replace(/\D/g,'');if(d.length===12&&d.indexOf('57')===0)d=d.slice(2);return d}
+function sameClient(x,name,phone){return norm(x.nombre)===norm(name)&&phoneKey(x.telefono)===phoneKey(phone)}
+function resolveClient(name,phone,selId){
+  var pk=phoneKey(phone),same=state.clientes.filter(function(x){return norm(x.nombre)===norm(name)});
+  if(selId){var s0=state.clientes.filter(function(x){return x.id===selId})[0];
+    if(s0&&norm(s0.nombre)===norm(name)&&(pk===''||phoneKey(s0.telefono)===pk))return {client:s0}}
+  if(pk){
+    var m=same.filter(function(x){return phoneKey(x.telefono)===pk})[0];if(m)return {client:m};
+    var vac=same.filter(function(x){return !phoneKey(x.telefono)})[0];if(vac){vac.telefono=String(phone).trim();return {client:vac}}
+    return {client:null};
+  }
+  if(same.length===1)return {client:same[0]};
+  if(same.length>1)return {error:'Hay '+same.length+' clientas con el nombre «'+String(name).trim()+'». Elígela de la lista o escribe su teléfono.'};
+  return {client:null};
+}
 
 function h(tag,props){
   var e=document.createElement(tag),val;
@@ -697,7 +713,7 @@ function openDayModal(day){
     return h('article',{class:'cita st-'+c.estado},
       h('div',{class:'c-time'},h('strong',{text:fmt12(toMin(c.hora))}),h('span',{text:c.duracion+' min'})),
       h('div',{},
-        h('p',{class:'c-name',text:cl.nombre}),
+        h('p',{class:'c-name'},nameLink(c,cl)),
         h('p',{class:'c-meta',text:c.servicio+(c.forma?' · '+c.forma:'')+(cl.telefono?' · '+cl.telefono:'')}),
         c.notas?h('p',{class:'c-note',text:c.notas}):null,
         h('div',{class:'chips'},h('span',{class:'chip '+c.estado,text:cap(c.estado)}),
@@ -734,7 +750,7 @@ function card(c,showDate){
   return h('article',{class:'cita st-'+c.estado},
     h('div',{class:'c-time'},h('strong',{text:fmt12(toMin(c.hora))}),h('span',{text:c.duracion+' min'})),
     h('div',{},
-      h('p',{class:'c-name',text:cl.nombre}),
+      h('p',{class:'c-name'},nameLink(c,cl)),
       h('p',{class:'c-meta',text:(showDate?fmtShort(c.fecha)+' · ':'')+c.servicio+(c.forma?' · '+c.forma:'')+(cl.telefono?' · '+cl.telefono:'')}),
       last?h('p',{class:'c-meta',text:'Antes: '+fmtShort(last.fecha)+', '+fmt12(toMin(last.hora))}):null,
       c.notas?h('p',{class:'c-note',text:c.notas}):null,
@@ -749,6 +765,62 @@ function card(c,showDate){
         wa?h('a',{class:'btn small',href:wa,target:'_blank',rel:'noopener',text:'WhatsApp'}):null)
     )
   );
+}
+function nameLink(c,cl){
+  return h('button',{class:'name-link',type:'button',title:'Ver el detalle de la cita',onclick:function(){openCitaDetalle(c)},text:cl.nombre});
+}
+function openCitaDetalle(c){
+  var cl=clientOf(c),wa=waLink(c),w1=waLink(c,'dia'),w2=waLink(c,'min30');
+  var svcs=c.servicios&&c.servicios.length?c.servicios:String(c.servicio||'').split(' + ');
+  var fin=Math.min(toMin(c.hora)+(+c.duracion||0),1439);
+  var antes=state.citas.filter(function(x){return x.id!==c.id&&x.clienteId===cl.id&&x.estado!=='cancelada'}).length;
+  function row(k,v){return (v||v===0)&&v!==''?h('div',{class:'dt-row'},h('span',{text:k}),h('strong',{text:String(v)})):null}
+  function sec(t,kids){return h('section',{class:'dt-sec'},h('h3',{text:t}),kids)}
+  function again(fn){return function(){fn();setTimeout(function(){var n=citaById(c.id);if(n)openCitaDetalle(n)},0)}}
+  var sel=h('select',{'aria-label':'Estado de la cita',onchange:function(e){var v=e.target.value;setEstado(c.id,v);if(v!=='realizada')setTimeout(function(){var n=citaById(c.id);if(n)openCitaDetalle(n)},0)},value:c.estado},
+    ESTADOS.map(function(e){return h('option',{value:e[0],text:e[1]})}));
+  var chips=[h('span',{class:'chip '+c.estado,text:cap(c.estado)}),h('span',{class:'chip '+(c.abonoOk?'confirmada':''),text:c.abonoOk?'Abono recibido':'Abono pendiente'})];
+  if(c.historial&&c.historial.length)chips.push(h('span',{class:'chip info',text:'Reagendada '+c.historial.length+(c.historial.length===1?' vez':' veces')}));
+  var delBtn=h('button',{class:'btn small danger',type:'button',onclick:function(){
+    if(!delBtn.classList.contains('armed')){delBtn.classList.add('armed');delBtn.textContent='Confirmar eliminar';return}
+    toTrash(c,'Eliminada');state.citas=state.citas.filter(function(x){return x.id!==c.id});closeModal();commit('Cita eliminada. Está en la pestaña Eliminadas.');
+  },text:'Eliminar'});
+  var real=c.estado==='cancelada'?null:c.estado==='realizada'
+    ?h('button',{class:'btn small',type:'button',onclick:again(function(){c.estado='confirmada';delete c.cobrado;commit('Cita devuelta a confirmada. Ya no suma a tus ingresos.')}),text:'Deshacer realizada'})
+    :h('button',{class:'btn small primary',type:'button',onclick:function(){openCobro(c)},text:'Realizada y pagada'});
+  var body=h('div',{class:'detalle'},
+    h('div',{class:'chips'},chips),
+    sec('La cita',[
+      row('Día',fmtLong(c.fecha)),row('Hora',fmt12(toMin(c.hora))+' a '+fmt12(fin)),row('Duración',c.duracion+' min'),
+      h('div',{class:'dt-row'},h('span',{text:svcs.length>1?'Servicios':'Servicio'}),h('strong',{text:svcs.join(' + ')})),
+      row('Forma de uña',c.forma),
+      c.notas?h('p',{class:'c-note',text:c.notas}):null]),
+    sec('Pago',[
+      row('Total',(+c.precio||0)>0?money(c.precio):'Sin precio'),
+      (+c.arte||0)>0?row('Incluye arte extra',money(c.arte)):null,
+      row('Abono ('+(c.abonoOk?'recibido':'pendiente')+')',money(abonoMonto(c))),
+      c.estado==='realizada'?row('Cobrado',money(ingreso(c))):((+c.precio||0)>0&&c.estado!=='cancelada'?row('Saldo por cobrar',money(saldo(c))):null)]),
+    sec('Clienta',[
+      row('Nombre',cl.nombre),row('Teléfono',cl.telefono||'Sin teléfono'),
+      row('Otras citas',antes?antes+(antes===1?' cita':' citas'):'Es su primera cita'),
+      cl.notas?h('p',{class:'c-note',text:'Nota de la clienta: '+cl.notas}):null,
+      c.historial&&c.historial.length?h('p',{class:'c-meta',text:'Cambios de fecha: '+c.historial.map(function(x){return fmtShort(x.fecha)+' '+fmt12(toMin(x.hora))}).join(' → ')+' → '+fmtShort(c.fecha)}):null]),
+    sec('Qué quieres hacer',[
+      h('div',{class:'acts'},sel),
+      h('div',{class:'acts'},
+        h('button',{class:'btn small',type:'button',onclick:again(function(){c.abonoOk=!c.abonoOk;commit(c.abonoOk?'Abono marcado como recibido':'Abono marcado como pendiente')}),text:c.abonoOk?'Quitar abono':'Abono recibido'}),
+        real,
+        (!c.abonoOk&&(c.estado==='pendiente'||c.estado==='confirmada'))?h('button',{class:'btn small danger',type:'button',onclick:again(function(){setEstado(c.id,'cancelada')}),text:'Cancelar: sin abono'}):null),
+      h('div',{class:'acts'},
+        h('button',{class:'btn small',type:'button',onclick:function(){openReagendar(c)},text:'Reagendar'}),
+        h('button',{class:'btn small',type:'button',onclick:function(){openCitaForm(c)},text:'Editar'}),
+        btnDiseno(c),delBtn),
+      (wa||w1||w2)?h('div',{class:'acts'},
+        wa?h('a',{class:'btn small',href:wa,target:'_blank',rel:'noopener',text:'WhatsApp'}):null,
+        w1?h('a',{class:'btn small',href:w1,target:'_blank',rel:'noopener',text:'Recordatorio 1 día antes'}):null,
+        w2?h('a',{class:'btn small',href:w2,target:'_blank',rel:'noopener',text:'Recordatorio 30 min antes'}):null):null]),
+    h('div',{class:'form-actions'},h('button',{class:'btn',type:'button',onclick:closeModal,text:'Cerrar'})));
+  modal(cl.nombre,body);
 }
 function ingreso(c){return c.cobrado!==undefined&&c.cobrado!==''?(+c.cobrado||0):(+c.precio||0)}
 function btnRealizada(c){
@@ -1088,9 +1160,8 @@ function btnDiseno(c){
 }
 function aceptarSolicitud(x){
   var name=String(x.nombre||'').trim();
-  var client=state.clientes.filter(function(k){return norm(k.nombre)===norm(name)})[0];
+  var rc=resolveClient(name,x.telefono||'',null),client=rc.client;
   if(!client){client={id:uid(),nombre:name,telefono:x.telefono||'',notas:''};state.clientes.push(client)}
-  else if(x.telefono&&!client.telefono)client.telefono=x.telefono;
   var sv=svcByName(x.servicio);
   var ocu=conflicts(x.fecha,x.hora,solDur(x),'');
   if(ocu.length){toast('No se puede aceptar: esa hora ya está ocupada por '+clientOf(ocu[0]).nombre+'. Recházala o reagenda la otra cita.');return}
@@ -1340,8 +1411,8 @@ function openCitaForm(cita,preset){
   var isNew=!cita,c=cita||{},p=preset||{};
   var cl=cita?clientOf(cita):(p.clienteId?state.clientes.filter(function(x){return x.id===p.clienteId})[0]:null)||{nombre:'',telefono:''};
   var picked=c.servicios&&c.servicios.length?c.servicios.slice():(c.servicio?[c.servicio]:[]),pcat=((svcObj(picked[0])||{}).g)||'Uñas';
-  var dl=h('datalist',{id:'fClientesList'},state.clientes.map(function(x){return h('option',{value:x.nombre})}));
-  var fName=h('input',{type:'text',id:'fName',list:'fClientesList',autocomplete:'off',required:true,value:cl.nombre,placeholder:'Nombre de la persona'});
+  var selId=cl.id||null;
+  var fName=h('input',{type:'text',id:'fName',autocomplete:'off',required:true,value:cl.nombre,placeholder:'Nombre de la persona'});
   var fPhone=h('input',{type:'tel',id:'fPhone',value:cl.telefono||'',placeholder:'Ej. 300 123 4567'});
   var pickBox=h('div',{class:'pick',id:'fSvc'});
   function totals(){var l=picked.map(svcByName);return {d:l.reduce(function(a,v){return a+(+v.d||0)},0),p:l.reduce(function(a,v){return a+(+v.p||0)},0),u:l.some(function(v){return v.u})}}
@@ -1403,10 +1474,25 @@ function openCitaForm(cita,preset){
   fTime.addEventListener('change',autoPrice);
   if(isNew&&!c.precio)autoPrice();
   [fDur,fDate,fTime].forEach(function(x){x.addEventListener('change',refreshConflict)});
-  fName.addEventListener('change',function(){
-    var m=state.clientes.filter(function(x){return norm(x.nombre)===norm(fName.value)})[0];
-    if(m&&!fPhone.value)fPhone.value=m.telefono||'';
-  });
+  var sug=h('div',{class:'sug',hidden:true});
+  function drawSug(){
+    var q=norm(fName.value),qd=phoneKey(fName.value);
+    var list=q?state.clientes.filter(function(x){return norm(x.nombre).indexOf(q)>=0||(qd.length>=3&&phoneKey(x.telefono).indexOf(qd)>=0)})
+      .sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es')}).slice(0,8):[];
+    if(!list.length||(list.length===1&&selId===list[0].id)){sug.hidden=true;return}
+    sug.replaceChildren.apply(sug,[h('p',{class:'sug-h',text:list.length>1?'Hay '+list.length+' parecidas. Toca la correcta, o sigue escribiendo para crear una nueva:':'¿Es ella? Tócala para usar sus datos:'})
+      ].concat(list.map(function(x){
+        var n=state.citas.filter(function(k){return k.clienteId===x.id&&k.estado!=='cancelada'}).length;
+        return h('button',{type:'button',class:'sug-i',onmousedown:function(e){e.preventDefault()},onclick:function(){
+          selId=x.id;fName.value=x.nombre;fPhone.value=x.telefono||'';sug.hidden=true}},
+          h('strong',{text:x.nombre}),h('span',{text:x.telefono||'Sin teléfono'}),h('small',{text:n+(n===1?' cita':' citas')}));
+      })));
+    sug.hidden=false;
+  }
+  fName.addEventListener('input',function(){selId=null;drawSug()});
+  fName.addEventListener('focus',drawSug);
+  fName.addEventListener('blur',function(){setTimeout(function(){sug.hidden=true},180)});
+  fPhone.addEventListener('input',function(){selId=null});
 
   var delBtn=null;
   if(!isNew){
@@ -1420,9 +1506,14 @@ function openCitaForm(cita,preset){
     e.preventDefault();
     var name=fName.value.trim();
     if(!name||!fDate.value){err.hidden=false;err.textContent='Escribe el nombre y elige una fecha para guardar la cita.';return}
-    var client=state.clientes.filter(function(x){return norm(x.nombre)===norm(name)})[0];
-    if(!client){client={id:uid(),nombre:name,telefono:'',notas:''};state.clientes.push(client)}
-    if(fPhone.value.trim())client.telefono=fPhone.value.trim();
+    var rc=resolveClient(name,fPhone.value,selId);
+    if(rc.error){err.hidden=false;err.textContent=rc.error;fName.focus();return}
+    var client=rc.client;
+    if(!client&&!isNew){
+      var cur=clientOf(c);
+      if(cur.id&&!state.citas.some(function(x){return x.id!==c.id&&x.clienteId===cur.id})){cur.nombre=name;cur.telefono=fPhone.value.trim();client=cur}
+    }
+    if(!client){client={id:uid(),nombre:name,telefono:fPhone.value.trim(),notas:''};state.clientes.push(client)}
     if(!picked.length){err.hidden=false;err.textContent='Elige al menos un servicio.';return}
     var st0=isNew?'pendiente':fState.value,oc=(st0==='pendiente'||st0==='confirmada')?ocupantes(fDate.value,fTime.value,+fDur.value,c.id,''):[];
     if(oc.length){err.hidden=false;err.textContent='No se puede agendar: esa hora ya está ocupada por '+oc.join(', ')+'. Elige otra hora u otro día.';return}
@@ -1441,8 +1532,7 @@ function openCitaForm(cita,preset){
       closeModal();commit('Cambios guardados');
     }
   }},
-    dl,
-    field('Nombre','fName',fName,'full'),
+    (function(){var f=field('Nombre','fName',fName,'full','Si ya existe, escribe el nombre o el teléfono y toca a la clienta. Dos personas con el mismo nombre pero distinto teléfono se guardan por separado.');f.append(sug);return f})(),
     field('Teléfono / WhatsApp','fPhone',fPhone,'full'),
     h('div',{class:'full'},h('label',{text:'Servicio'}),pickBox),
     field('Fecha','fDate',fDate),
@@ -1502,7 +1592,7 @@ function toTrash(c,motivo){
 function restoreTrash(t){
   var c=JSON.parse(JSON.stringify(t.cita));delete c.gcalId;
   if(!state.clientes.some(function(x){return x.id===c.clienteId})){
-    var m=state.clientes.filter(function(x){return norm(x.nombre)===norm(t.cliente.nombre)})[0];
+    var m=state.clientes.filter(function(x){return sameClient(x,t.cliente.nombre,t.cliente.telefono)})[0];
     if(m)c.clienteId=m.id;else{var k=JSON.parse(JSON.stringify(t.cliente));k.id=c.clienteId||uid();c.clienteId=k.id;state.clientes.push(k)}
   }
   state.citas.push(c);
@@ -1558,8 +1648,8 @@ function openClienteForm(cl){
     e.preventDefault();
     var name=fName.value.trim();
     if(!name){err.hidden=false;err.textContent='Escribe el nombre para guardar.';return}
-    var dup=state.clientes.filter(function(x){return x.id!==c.id&&norm(x.nombre)===norm(name)})[0];
-    if(dup){err.hidden=false;err.textContent='Ya existe un cliente con ese nombre.';return}
+    var dup=state.clientes.filter(function(x){return x.id!==c.id&&sameClient(x,name,fPhone.value)})[0];
+    if(dup){err.hidden=false;err.textContent='Ya existe una clienta con ese nombre y ese teléfono. Si es otra persona, cambia el teléfono.';return}
     if(isNew)state.clientes.push({id:uid(),nombre:name,telefono:fPhone.value.trim(),notas:fNotes.value.trim()});
     else{c.nombre=name;c.telefono=fPhone.value.trim();c.notas=fNotes.value.trim()}
     closeModal();commit(isNew?'Cliente agregado':'Cliente actualizado');

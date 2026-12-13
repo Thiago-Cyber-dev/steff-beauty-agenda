@@ -292,3 +292,20 @@ header.top .theme{position:static;flex:none;order:5}
 
 .libres-prev{display:flex;justify-content:center}
 .libres-prev canvas{width:100%;max-width:420px;height:auto;border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow)}
+
+/* Detalle de la cita y búsqueda de clientas */
+.name-link{background:none;border:0;padding:0;font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted;text-underline-offset:4px;text-decoration-color:var(--accent)}
+.name-link:hover{color:var(--accent)}
+.detalle{display:grid;gap:14px}
+.dt-sec{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.dt-sec h3{margin:0 0 8px;font-size:.95rem;color:var(--muted);font-weight:600}
+.dt-row{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:.95rem}
+.dt-row:last-of-type{border-bottom:0}
+.dt-row span{color:var(--muted)}.dt-row strong{text-align:right;font-weight:600}
+.dt-sec .acts{margin-top:8px}
+.sug{margin-top:8px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.sug-h{margin:0;padding:8px 12px;font-size:.85rem;color:var(--muted);background:var(--soft)}
+.sug-i{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;padding:10px 12px;border:0;border-top:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.sug-i:hover,.sug-i:focus-visible{background:var(--soft)}
+.sug-i span{font-weight:600;color:var(--accent)}
+.sug-i small{grid-column:1/-1;color:var(--muted)}
