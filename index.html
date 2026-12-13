@@ -189,7 +189,7 @@ textarea{resize:vertical;min-height:70px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-<link rel="stylesheet" href="polish.css?v=9">
+<link rel="stylesheet" href="polish.css?v=10">
 <script>try{var t=localStorage.getItem("steffTheme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body>
@@ -307,7 +307,7 @@ function fotoCtl(slot,def,label,size){
   if(id){fotoGet(id).then(function(u){if(u){img.src=u;box.replaceChildren(img)}else box.textContent='+'});box.textContent='…'}
   else if(def){img.src=def;box.replaceChildren(img)}else box.textContent='+';
   var wrap=h('span',{class:'foto-ctl'},btn,inp);
-  if(id)wrap.append(h('button',{class:'foto-x',type:'button','aria-label':'Quitar foto: '+label,title:'Quitar foto',onclick:function(){fotoQuitar(slot)},text:'×'}));
+  if(id)wrap.append(h('button',{class:'foto-x',type:'button','aria-label':'Quitar foto: '+label,title:'Quitar foto',onclick:function(){riskConfirm('¿Quitar tu foto?','Vas a quitar la foto que subiste de «'+label+'» y se vuelve a la original.','Sí, quitar foto',function(){fotoQuitar(slot)},true)},text:'×'}));
   return wrap;
 }
 var LOGO_DEF='img/logo.jpg',logoApplied='x';
@@ -697,7 +697,7 @@ function dayPanel(){
     extra=h('div',{class:'empty'},h('p',{text:'La agenda está vacía. Puedes cargar datos de ejemplo para probarla.'}),
       h('button',{class:'btn',type:'button',onclick:loadExamples,text:'Cargar ejemplos'}));
   }else if(state.citas.some(function(c){return c.ejemplo})){
-    extra=h('div',{class:'acts'},h('button',{class:'btn small',type:'button',onclick:clearExamples,text:'Borrar datos de ejemplo'}));
+    extra=h('div',{class:'acts'},h('button',{class:'btn small',type:'button',onclick:function(){riskConfirm('¿Borrar los datos de ejemplo?','Vas a borrar las citas y clientas de ejemplo. Tus datos reales no se tocan.','Sí, borrar ejemplos',clearExamples,true)},text:'Borrar datos de ejemplo'}));
   }
   return h('section',{class:'panel','aria-label':'Citas del día'},
     h('div',{class:'day-head'},
@@ -782,8 +782,9 @@ function openCitaDetalle(c){
   var chips=[h('span',{class:'chip '+c.estado,text:cap(c.estado)}),h('span',{class:'chip '+(c.abonoOk?'confirmada':''),text:c.abonoOk?'Abono recibido':'Abono pendiente'})];
   if(c.historial&&c.historial.length)chips.push(h('span',{class:'chip info',text:'Reagendada '+c.historial.length+(c.historial.length===1?' vez':' veces')}));
   var delBtn=h('button',{class:'btn small danger',type:'button',onclick:function(){
-    if(!delBtn.classList.contains('armed')){delBtn.classList.add('armed');delBtn.textContent='Confirmar eliminar';return}
-    toTrash(c,'Eliminada');state.citas=state.citas.filter(function(x){return x.id!==c.id});closeModal();commit('Cita eliminada. Está en la pestaña Eliminadas.');
+    riskConfirm('¿Eliminar esta cita?','Vas a eliminar la cita de '+cl.nombre+' ('+c.servicio+', '+fmtShort(c.fecha)+' a las '+fmt12(toMin(c.hora))+'). Se quita de la agenda y de Google Calendar, y la hora queda libre para otras clientas.','Sí, eliminar cita',function(){
+      toTrash(c,'Eliminada');state.citas=state.citas.filter(function(x){return x.id!==c.id});closeModal();commit('Cita eliminada. Está en la pestaña Eliminadas.');
+    });
   },text:'Eliminar'});
   var real=c.estado==='cancelada'?null:c.estado==='realizada'
     ?h('button',{class:'btn small',type:'button',onclick:again(function(){c.estado='confirmada';delete c.cobrado;commit('Cita devuelta a confirmada. Ya no suma a tus ingresos.')}),text:'Deshacer realizada'})
@@ -864,6 +865,12 @@ function renderBanner(){
       h('strong',{text:sols===1?'Tienes 1 solicitud de cita nueva.':'Tienes '+sols+' solicitudes de cita nuevas.'}),
       h('button',{class:'btn small primary',type:'button',onclick:function(){ui.tab='solicitudes';render()},text:'Revisar solicitudes'})));
   }
+  if(state.config.gcalOn&&fb.db&&!getToken()){
+    items.push(h('div',{class:'banner',role:'status'},
+      h('strong',{text:'Google Calendar está desconectado: tus citas nuevas no se están guardando en el calendario.'}),
+      h('button',{class:'btn small primary',type:'button',onclick:function(){googleSignIn().then(function(){setGc('Conectando…');scheduleSync(true);render()}).catch(function(e){toast('No se pudo conectar: '+((e&&e.code)||'error'))})},text:'Reconectar con Google'}),
+      h('button',{class:'btn small',type:'button',onclick:function(){ui.tab='precios';render()},text:'Ir a Ajustes'})));
+  }
   var tm=addDays(todayStr(),1),list=activeOn(tm),falta=list.filter(function(c){return !c.recordado});
   if(falta.length&&ui.tab!=='recordatorios'){
     items.push(h('div',{class:'banner',role:'status'},
@@ -928,7 +935,7 @@ function viewRecordatorios(){
         h('div',{},h('label',{for:'rdPhone',text:'Tu WhatsApp'}),pIn)),
       h('div',{class:'sumbox',text:text}),
       h('div',{class:'acts'},self,copy)),
-    autoPanel(),gcalPanel()),
+    autoPanel()),
     h('section',{class:'panel','aria-label':'Recordatorios a clientes'},
       h('div',{class:'day-head'},h('h2',{text:fmtLong(day)})),
       h('div',{},rows)));
@@ -1210,10 +1217,8 @@ function viewSolicitudes(){
   var list=store.solicitudes||[];
   var rows=list.length?list.map(function(x){
     var sv=svcByName(x.servicio),cf=conflicts(x.fecha,x.hora,solDur(x),'');
-    var armed=false;
     var rej=h('button',{class:'btn small danger',type:'button',onclick:function(){
-      if(!armed){armed=true;rej.classList.add('armed');rej.textContent='Confirmar rechazo';return}
-      rechazarSolicitud(x);
+      riskConfirm('¿Rechazar esta solicitud?','Vas a rechazar la solicitud de '+x.nombre+' ('+x.servicio+', '+fmtShort(x.fecha)+' a las '+fmt12(toMin(x.hora))+'). Se abre WhatsApp para avisarle y la hora vuelve a quedar libre.','Sí, rechazar',function(){rechazarSolicitud(x)});
     },text:'Rechazar y avisar'});
     var digits=digitsOf(x.telefono);
     return h('article',{class:'cita st-pendiente'},
@@ -1249,10 +1254,8 @@ function viewPrecios(){
     var gr=h('select',{class:'fld','aria-label':'Grupo',onchange:function(e){x.g=e.target.value;x.u=e.target.value==='Uñas'?1:0;changed()}},
       GRUPOS.map(function(g){return h('option',{value:g,text:g,selected:(x.g||'Otros')===g})}));
     var on=h('input',{type:'checkbox',checked:x.a!==0,'aria-label':'Visible para clientas',onchange:function(e){x.a=e.target.checked?1:0;changed()}});
-    var armed=false;
-    var del=h('button',{class:'btn small danger',type:'button',onclick:function(e){
-      if(!armed){armed=true;e.target.textContent='¿Seguro?';return}
-      list.splice(i,1);changed();render();
+    var del=h('button',{class:'btn small danger',type:'button',onclick:function(){
+      riskConfirm('¿Quitar este servicio?','Vas a quitar «'+x.n+'» de tu lista de servicios y precios. Las clientas ya no podrán elegirlo. Las citas ya agendadas conservan su precio.','Sí, quitar servicio',function(){list.splice(i,1);changed();render()},true);
     },text:'Quitar'});
     var cell=function(l,c){return h('div',{class:'svc-c'},h('span',{class:'mini',text:l}),c)};
     return h('div',{class:'svc-row'+(x.a===0?' off':'')},h('div',{class:'svc-n'},fotoCtl(x.n,IMGS[x.n]||'',x.n,56),nm),cell('Precio ($)',pr),cell('Duración',du),cell('Grupo',gr),h('div',{class:'svc-act'},h('label',{class:'svc-on'},on,h('span',{text:'Visible'})),del));
@@ -1264,7 +1267,7 @@ function viewPrecios(){
       if(hrs.some(function(o,k){return k!==i&&o.h===e.target.value})){toast('Esa hora ya existe');e.target.value=x.h;return}
       x.h=e.target.value;hrs.sort(function(a,b){return a.h<b.h?-1:1});changed();render()}});
     var ex=ctl({type:'number',min:'0',step:'1000',value:String(x.x||0),'aria-label':'Recargo',onchange:function(e){x.x=Math.max(0,+e.target.value||0);changed();toast('Guardado')}});
-    var q=h('button',{class:'btn small danger',type:'button',onclick:function(e){if(!q.dataset.a){q.dataset.a=1;e.target.textContent='¿Seguro?';return}hrs.splice(i,1);changed();render()},text:'Quitar'});
+    var q=h('button',{class:'btn small danger',type:'button',onclick:function(){riskConfirm('¿Quitar este horario?','Vas a quitar el horario de las '+fmt12(toMin(x.h))+'. Las clientas ya no podrán pedir citas a esa hora.','Sí, quitar horario',function(){hrs.splice(i,1);changed();render()},true)},text:'Quitar'});
     return h('div',{class:'hr-row'},h('div',{},h('label',{text:'Hora',style:'font-size:.78rem'}),t),h('div',{},h('label',{text:'Recargo (+$)',style:'font-size:.78rem'}),ex),q);
   });
   var addHr=h('button',{class:'btn',type:'button',onclick:function(){
@@ -1275,8 +1278,9 @@ function viewPrecios(){
     list.push({n:n,g:'Uñas',p:0,d:60,u:1,a:1});changed();render();
   },text:'+ Agregar servicio'});
   var rst=h('button',{class:'btn danger',type:'button',onclick:function(e){
-    if(!rst.classList.contains('armed')){rst.classList.add('armed');rst.textContent='Confirmar: volver a la lista original';return}
-    state.config.servicios=defaultServices();state.config.nailArt=NAIL_ART_DEFAULT;changed();render();toast('Lista original restaurada');
+    riskConfirm('¿Volver a la lista original?','Vas a reemplazar TODOS tus servicios y precios por la lista original. Pierdes los precios, duraciones y servicios que cambiaste o agregaste.','Sí, restaurar lista',function(){
+      state.config.servicios=defaultServices();state.config.nailArt=NAIL_ART_DEFAULT;changed();render();toast('Lista original restaurada');
+    },true);
   },text:'Restaurar lista original'});
   var grupos=GRUPOS.map(function(g){
     var idx=[];list.forEach(function(x,i){if((GRUPOS.indexOf(x.g)<0?'Otros':x.g)===g)idx.push(i)});
@@ -1284,6 +1288,7 @@ function viewPrecios(){
   });
   var sec=function(titulo,desc){var kids=[].slice.call(arguments,2),e=h('section',{class:'panel set-sec','aria-label':titulo},h('div',{class:'day-head'},h('h2',{text:titulo})),desc?h('p',{class:'gc-help',text:desc}):null);kids.forEach(function(k){if(k)e.append(k)});return e};
   return h('div',{class:'stack'},
+    gcalPanel(),
     sec('Logo y publicación','Tu logo se ve en la agenda, en la página de reservas y en la pestaña del navegador.',
       h('div',{class:'logo-row'},fotoCtl('logo','img/logo.jpg','logo del estudio',88),
         h('p',{class:'gc-help',style:'margin:0;flex:1 1 220px',text:fb.db?'Toca el cuadro para subir tu logo (JPG o PNG; mejor con fondo transparente). Con la × vuelves al logo original.':'Para cambiar el logo entra con tu cuenta de Google: se guarda en la nube.'})),
@@ -1308,8 +1313,8 @@ function viewPrecios(){
           state.citas=[];if(todo)state.clientes=[];
           ui.sel=todayStr();ui.tab='calendario';commit(todo?'Agenda limpia. Ya puedes empezar.':'Citas borradas. Ya puedes agendar las nuevas.');
         }
-        var b1=h('button',{class:'btn danger',type:'button',disabled:true,text:'Borrar '+nc+' cita'+(nc===1?'':'s'),onclick:function(){wipe(false)}}),
-            b2=h('button',{class:'btn danger',type:'button',disabled:true,text:'Dejar todo limpio (citas y '+nk+' clienta'+(nk===1?'':'s')+')',onclick:function(){wipe(true)}});
+        var b1=h('button',{class:'btn danger',type:'button',disabled:true,text:'Borrar '+nc+' cita'+(nc===1?'':'s'),onclick:function(){riskConfirm('¿Borrar '+nc+' cita'+(nc===1?'':'s')+'?','Vas a borrar TODAS las citas de la agenda. Se descarga una copia de seguridad antes y las citas quedan en la pestaña Eliminadas, pero tus clientas no podrán ver ni mantener esas horas.','Sí, borrar todas las citas',function(){wipe(false)})}}),
+            b2=h('button',{class:'btn danger',type:'button',disabled:true,text:'Dejar todo limpio (citas y '+nk+' clienta'+(nk===1?'':'s')+')',onclick:function(){riskConfirm('¿Dejar todo limpio?','Vas a borrar TODAS las citas y TODAS las clientas ('+nk+'). Se descarga una copia de seguridad antes. Las citas quedan en Eliminadas, pero la lista de clientas se pierde.','Sí, dejar todo limpio',function(){wipe(true)},true)}});
         inp.addEventListener('input',function(){var ok=inp.value.trim().toUpperCase()==='BORRAR';b1.disabled=!(ok&&nc>0);b2.disabled=!(ok&&(nc>0||nk>0))});
         return h('div',{},h('div',{class:'row-inline'},h('div',{style:'max-width:260px'},inp)),h('div',{class:'acts',style:'margin-top:10px'},b1,b2));
       })()),
@@ -1394,6 +1399,25 @@ function modal(title,content){
   document.body.append(overlay);
   var f=overlay.querySelector('input,select,textarea');if(f)f.focus();
 }
+/* Aviso antes de borrar algo: hay que leerlo y confirmar. Cancelar es la opción principal. */
+var riskOv=null;
+function riskConfirm(title,text,okLabel,onOk,permanent){
+  if(riskOv){riskOv.remove();riskOv=null}
+  var last=document.activeElement;
+  function close(){if(riskOv){riskOv.remove();riskOv=null;if(last&&last.focus)try{last.focus()}catch(e){}}}
+  var cancel=h('button',{class:'btn primary',type:'button',onclick:close,text:'No, cancelar'});
+  riskOv=h('div',{class:'overlay risk-ov',onmousedown:function(e){if(e.target===riskOv)close()}},
+    h('div',{class:'modal risk-box',role:'alertdialog','aria-modal':'true','aria-labelledby':'riskT','aria-describedby':'riskD'},
+      h('div',{class:'risk-ic','aria-hidden':'true',text:'⚠️'}),
+      h('h2',{id:'riskT',text:title}),
+      h('p',{class:'risk-t',text:'Esto es riesgoso.'}),
+      h('p',{id:'riskD',text:text}),
+      h('p',{class:'risk-n',text:permanent?'No se puede deshacer.':'Podrás recuperarlo desde la pestaña Eliminadas.'}),
+      h('div',{class:'form-actions'},cancel,
+        h('button',{class:'btn danger',type:'button',onclick:function(){close();onOk()},text:okLabel}))));
+  document.body.append(riskOv);cancel.focus();
+}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&riskOv){e.stopImmediatePropagation();riskOv.remove();riskOv=null}},true);
 function field(label,id,ctrl,cls,hint){
   return h('div',{class:cls||''},h('label',{for:id,text:label}),ctrl,hint?h('div',{class:'hint',text:hint}):null);
 }
@@ -1497,9 +1521,10 @@ function openCitaForm(cita,preset){
   var delBtn=null;
   if(!isNew){
     delBtn=h('button',{class:'btn danger spacer',type:'button',onclick:function(){
-      if(!delBtn.classList.contains('armed')){delBtn.classList.add('armed');delBtn.textContent='Confirmar eliminar';return}
-      toTrash(c,'Eliminada');
-      state.citas=state.citas.filter(function(x){return x.id!==c.id});closeModal();commit('Cita eliminada. Está en la pestaña Eliminadas.');
+      riskConfirm('¿Eliminar esta cita?','Vas a eliminar la cita de '+cl.nombre+' ('+c.servicio+', '+fmtShort(c.fecha)+' a las '+fmt12(toMin(c.hora))+'). Se quita de la agenda y de Google Calendar, y la hora queda libre para otras clientas.','Sí, eliminar cita',function(){
+        toTrash(c,'Eliminada');
+        state.citas=state.citas.filter(function(x){return x.id!==c.id});closeModal();commit('Cita eliminada. Está en la pestaña Eliminadas.');
+      });
     },text:'Eliminar'});
   }
   var form=h('form',{class:'form',novalidate:true,onsubmit:function(e){
@@ -1601,19 +1626,17 @@ function restoreTrash(t){
   commit('Cita devuelta a la agenda');
 }
 function viewEliminadas(){
-  var list=state.papelera,armAll=false;
+  var list=state.papelera;
   var all=h('button',{class:'btn small danger',type:'button',onclick:function(){
-    if(!armAll){armAll=true;all.textContent='Confirmar: borrar para siempre';return}
-    state.papelera=[];commit('Eliminadas vaciadas');
+    riskConfirm('¿Vaciar las eliminadas?','Vas a borrar para siempre las '+list.length+' citas de la pestaña Eliminadas. Ya no podrás restaurar ninguna.','Sí, borrar para siempre',function(){state.papelera=[];commit('Eliminadas vaciadas')},true);
   },text:'Vaciar eliminadas'});
   var head=h('section',{class:'panel'},h('div',{class:'day-head'},h('h2',{text:'Citas eliminadas'}),list.length?all:null),
     h('p',{class:'gc-help',text:'Aquí queda cada cita que eliminas, con la fecha en que la borraste. Puedes devolverla a la agenda con "Restaurar".'}));
   if(!list.length)return h('div',{class:'stack'},head,h('div',{class:'empty'},h('p',{text:'Todavía no hay citas eliminadas.'})));
   var rows=list.map(function(t){
-    var c=t.cita,armed=false;
+    var c=t.cita;
     var del=h('button',{class:'btn small danger',type:'button',onclick:function(){
-      if(!armed){armed=true;del.textContent='Confirmar';return}
-      state.papelera=state.papelera.filter(function(x){return x.id!==t.id});commit('Quitada para siempre')
+      riskConfirm('¿Quitar esta cita para siempre?','Vas a borrar para siempre la cita de '+(t.cliente&&t.cliente.nombre||'la clienta')+' ('+fmtShort(c.fecha)+'). Ya no podrás restaurarla.','Sí, borrar para siempre',function(){state.papelera=state.papelera.filter(function(x){return x.id!==t.id});commit('Quitada para siempre')},true)
     },text:'Quitar para siempre'});
     var when=new Date(t.borrada).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
     return h('article',{class:'cita st-cancelada'},
@@ -1640,8 +1663,9 @@ function openClienteForm(cl){
     var has=state.citas.some(function(x){return x.clienteId===c.id});
     delBtn=h('button',{class:'btn danger spacer',type:'button',onclick:function(){
       if(has){err.hidden=false;err.textContent='Esta persona tiene citas. Elimina o mueve sus citas antes de borrarla.';return}
-      if(!delBtn.classList.contains('armed')){delBtn.classList.add('armed');delBtn.textContent='Confirmar eliminar';return}
-      state.clientes=state.clientes.filter(function(x){return x.id!==c.id});closeModal();commit('Cliente eliminado');
+      riskConfirm('¿Eliminar a esta clienta?','Vas a eliminar a '+c.nombre+(c.telefono?' ('+c.telefono+')':'')+' de tu lista de clientas. Se pierden sus datos y sus notas.','Sí, eliminar clienta',function(){
+        state.clientes=state.clientes.filter(function(x){return x.id!==c.id});closeModal();commit('Cliente eliminado');
+      },true);
     },text:'Eliminar'});
   }
   var form=h('form',{class:'form',onsubmit:function(e){

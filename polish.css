@@ -323,3 +323,13 @@ header.top .theme{position:static;flex:none;order:5}
 .cal-d.off{opacity:.3;border-style:dashed;cursor:default}
 .cal-d.full{opacity:.45;text-decoration:line-through;cursor:default}
 .cal-d[aria-checked="true"]{background:var(--polish,linear-gradient(135deg,#e0558f,#c93374));border-color:transparent;color:var(--accent-ink,#fff);box-shadow:0 6px 14px -6px rgba(201,51,116,.6);opacity:1;text-decoration:none}
+
+/* Aviso de riesgo antes de borrar */
+.risk-ov{z-index:300;align-items:center}
+.risk-box{max-width:420px;width:100%;padding:24px 22px;text-align:center;border:2px solid var(--bad,#b0392f)}
+.risk-ic{font-size:2.4rem;line-height:1}
+.risk-box h2{margin:8px 0 6px}
+.risk-t{margin:0;font-weight:700;color:var(--bad,#b0392f);font-size:1.05rem}
+.risk-box p{margin:8px 0;line-height:1.45}
+.risk-n{color:var(--muted);font-size:.9rem}
+.risk-box .form-actions{justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px}
