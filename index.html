@@ -1000,7 +1000,9 @@ function gcalPanel(){
     if(cf.gcalOn){if(getToken()){setGc('Conectando…');scheduleSync(true)}else connect()}else setGc('');
     renderView();
   },text:on?'Desconectar Google Calendar':'Conectar Google Calendar'});
-  var re=(on&&hasFb&&!getToken())?h('button',{class:'btn primary',type:'button',onclick:connect,text:'Reconectar'}):null;
+  var tok=!!getToken();
+  var re=hasFb?h('button',{class:'btn '+((on&&!tok)?'primary':''),type:'button',onclick:connect,text:'Reconectar con Google'}):null;
+  var who=(fb.auth&&fb.auth.currentUser&&fb.auth.currentUser.email)||'';
   return h('section',{class:'panel','aria-label':'Google Calendar'},
     h('div',{class:'day-head'},h('h2',{text:'Google Calendar'})),
     h('p',{class:'gc-help',text:'Cada cita nueva o cambiada se guarda en tu Google Calendar con aviso 1 día antes y 30 minutos antes, y en el evento hay un enlace para enviar cada recordatorio por WhatsApp con un toque. Además, el día anterior a la hora que elijas, recibes un evento con todas las citas del día siguiente.'}),
@@ -1008,7 +1010,8 @@ function gcalPanel(){
       h('div',{},h('label',{for:'gcHora',text:'Hora del aviso del día anterior'}),tIn),
       h('div',{},h('label',{for:'gcEmail',text:'Invitar a este correo'}),eIn)),
     h('div',{class:'acts'},btn,re,on&&getToken()?h('button',{class:'btn',type:'button',onclick:function(){scheduleSync(true)},text:'Sincronizar ahora'}):null),
-    h('p',{class:'gc-status',id:'gcStatus',role:'status',text:ui.gcs||(on?(getToken()?'Activo':'Falta reconectar'):'Sin conectar')}));
+    h('p',{class:'gc-status',id:'gcStatus',role:'status',text:ui.gcs||(on?(getToken()?'Activo':'Falta reconectar'):'Sin conectar')}),
+    who?h('p',{class:'gc-help',text:'Sesión iniciada como '+who+'. Las citas se guardan en el calendario de esta cuenta.'}):null);
 }
 
 
