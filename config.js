@@ -4,7 +4,7 @@
 window.STEFF_CONFIG = {
   firebase: {
     apiKey: "AIzaSyCy3xrlTWOrtkSoH3_Ht4Go9mQ2ZkzXo2o",
-    authDomain: "steffbeutty.firebaseapp.com",
+    authDomain: /(^|\.)web\.app$/.test(location.hostname) ? location.hostname : "steffbeutty.firebaseapp.com",
     projectId: "steffbeutty",
     storageBucket: "steffbeutty.firebasestorage.app",
     messagingSenderId: "821911993422",
