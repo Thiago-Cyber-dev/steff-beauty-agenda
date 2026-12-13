@@ -70,7 +70,7 @@ textarea{min-height:76px;resize:vertical}
 .done dt{color:var(--muted)}
 .done dd{margin:0;font-weight:600}
 </style>
-<link rel="stylesheet" href="polish.css?v=8">
+<link rel="stylesheet" href="polish.css?v=9">
 <script>try{var t=localStorage.getItem("steffTheme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body>
@@ -102,7 +102,7 @@ textarea{min-height:76px;resize:vertical}
         </div></div>
       <div class="stp" id="stDia" hidden>
       <h2 class="step">Elige día y hora</h2>
-      <div><span class="lbl">Día</span><div class="days" id="days" role="radiogroup" aria-label="Día"></div><label for="fecha" class="other">¿Otro día?</label><input type="date" id="fecha" required></div>
+      <div><span class="lbl">Día</span><div class="cal" id="days" role="radiogroup" aria-label="Día"></div><input type="hidden" id="fecha"></div>
       <div><span class="lbl" id="slotsLbl">Hora disponible</span>
         <div class="slots" id="slots" role="radiogroup" aria-labelledby="slotsLbl"></div>
         <div class="hint" id="slotsHint">Elige un día para ver los horarios libres.</div></div>
@@ -312,22 +312,46 @@ function drawSlots0(keep){
     if(prev===m){pick=m;b.setAttribute('aria-checked','true');$('send').disabled=false}
   });
 }
+var calY,calM;
 function dayChips(){
-  var box=$('days');box.replaceChildren();var t=new Date();
-  for(var i=0;i<10;i++){
-    var d=new Date(t.getFullYear(),t.getMonth(),t.getDate()+i),v=ymd(d);
-    var b=document.createElement('button');b.type='button';b.className='dchip';b.dataset.v=v;b.setAttribute('role','radio');b.setAttribute('aria-checked','false');
-    var w=d.toLocaleDateString('es',{weekday:'short'}).replace('.',''),m=d.toLocaleDateString('es',{month:'short'}).replace('.','');
-    var sw=document.createElement('span');sw.textContent=i===0?'Hoy':i===1?'Mañana':w;
-    var sn=document.createElement('strong');sn.textContent=d.getDate();
-    var sm=document.createElement('span');sm.textContent=m;
-    b.append(sw,sn,sm);
+  var box=$('days');box.replaceChildren();box.className='cal';var t=new Date();
+  if(calY===undefined){calY=t.getFullYear();calM=t.getMonth()}
+  var mx=new Date(t.getFullYear(),t.getMonth(),t.getDate()+60);
+  var first=new Date(calY,calM,1),nDays=new Date(calY,calM+1,0).getDate(),off=(first.getDay()+6)%7;
+  var head=document.createElement('div');head.className='cal-head';
+  var prev=document.createElement('button');prev.type='button';prev.className='cal-nav';prev.setAttribute('aria-label','Mes anterior');prev.textContent='‹';
+  var next=document.createElement('button');next.type='button';next.className='cal-nav';next.setAttribute('aria-label','Mes siguiente');next.textContent='›';
+  var ttl=document.createElement('strong');ttl.textContent=first.toLocaleDateString('es',{month:'long',year:'numeric'}).replace(/^./,function(c){return c.toUpperCase()});
+  prev.disabled=calY===t.getFullYear()&&calM===t.getMonth();
+  next.disabled=new Date(calY,calM+1,1)>mx;
+  prev.onclick=function(){calM--;if(calM<0){calM=11;calY--}dayChips()};
+  next.onclick=function(){calM++;if(calM>11){calM=0;calY++}dayChips()};
+  head.append(prev,ttl,next);
+  var grid=document.createElement('div');grid.className='cal-grid';
+  ['L','M','M','J','V','S','D'].forEach(function(w){var e=document.createElement('span');e.className='cal-w';e.textContent=w;grid.append(e)});
+  for(var k=0;k<off;k++){grid.append(document.createElement('span'))}
+  for(var n=1;n<=nDays;n++){
+    var d=new Date(calY,calM,n),v=ymd(d);
+    var b=document.createElement('button');b.type='button';b.className='cal-d';b.dataset.v=v;b.setAttribute('role','radio');b.setAttribute('aria-checked','false');
+    b.textContent=n;
+    if(v===ymd(t))b.classList.add('hoy');
+    if(v<ymd(t)||d>mx){b.disabled=true;b.classList.add('off')}
     b.onclick=function(){$('fecha').value=this.dataset.v;$('fecha').dispatchEvent(new Event('change'))};
-    box.append(b);
+    grid.append(b);
   }
+  box.append(head,grid);
   markDays();
 }
-function markDays(){var v=$('fecha').value;[].forEach.call($('days').children,function(b){b.setAttribute('aria-checked',String(b.dataset.v===v))})}
+function markDays(){
+  var v=$('fecha').value,sv=(typeof av!=='undefined'&&av)?svc():null;
+  [].forEach.call($('days').querySelectorAll('.cal-d'),function(b){
+    b.setAttribute('aria-checked',String(b.dataset.v===v));
+    if(b.classList.contains('off'))return;
+    var full=!!sv&&freeSlots(b.dataset.v,sv.d).length===0;
+    b.classList.toggle('full',full);b.disabled=full&&b.dataset.v!==v;
+    b.title=full?'Sin horarios libres':'';
+  });
+}
 function goTo(id){var el=$(id);if(el&&el.scrollIntoView)setTimeout(function(){el.scrollIntoView({behavior:'smooth',block:'start'})},60)}
 function recargoDe(m){var r=0;(av.horas||[]).forEach(function(x){var p=String(x.h).split(':');if((+p[0])*60+(+p[1]||0)===m)r=+x.x||0});return r}
 function drawSum(){
